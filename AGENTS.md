@@ -48,7 +48,8 @@
 - `src/OAuch/.editorconfig` silences these diagnostics: `SYSLIB0039`, `CS0618`, `IDE0290`, `IDE0056`, `IDE0230`, `IDE0079`, `IDE1006`.
 - `src/OAuch/OAuch/OAuch.csproj` has a `Date` target that writes a generated `gen.cs` file into `obj`; do not hand-edit generated intermediates.
 - `docs/` contains OAuth/OpenID reference documents that explain many threat and test names used in the codebase.
-- Both `src/OAuch/Dockerfile` and `src/OAuch/Dockerfile.multi` still use .NET 8 SDK/runtime images even though the solution targets `net10.0`; keep that version drift in mind before relying on container builds.
+- `src/OAuch/Dockerfile` is the single Dockerfile (local and multi-platform `buildx` builds); keep its SDK/runtime image versions in step with the solution's target framework.
+- The container uses a user-supplied HTTPS certificate (standard `Kestrel__Certificates__Default__*` settings) or else generates a self-signed one in `/db` (`Helpers/SelfSignedCertificateProvider.cs`); do not bake `dotnet dev-certs` into images (they expire after a year).
 - There are no automated test cases to run yet as part of normal validation, so for generated code the default verification step is to build the solution and confirm the build result.
 
 ## Git workflow

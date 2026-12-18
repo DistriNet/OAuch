@@ -10,8 +10,15 @@ Create a docker container from the image (with mapped HTTPS port) on local compu
    docker volume create oauch-volume
    docker run --name oauch -p 443:443 -v oauch-volume:/db oauch-image
 
+HTTPS: by default the container generates a self-signed certificate (kept in the volume). To use your own, mount it and set:
+   PFX: -v <certs-dir>:/certs -e Kestrel__Certificates__Default__Path=/certs/cert.pfx -e Kestrel__Certificates__Default__Password=<password>
+   PEM: -v <certs-dir>:/certs -e Kestrel__Certificates__Default__Path=/certs/cert.pem -e Kestrel__Certificates__Default__KeyPath=/certs/key.pem
+
 More info: https://learn.microsoft.com/en-us/dotnet/core/docker/build-container?tabs=windows
 
+
+Build and push a multi-platform image (amd64, arm64, arm) in one go:
+   docker buildx build --pull --push -t <username>/oauch-image:latest --platform linux/amd64,linux/arm64,linux/arm .
 
 Push image to docker hub:
    docker login
