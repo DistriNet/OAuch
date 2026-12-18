@@ -59,6 +59,7 @@ namespace OAuch {
                 .ConfigureWebHostDefaults(webBuilder => {
                     webBuilder.UseStartup<Startup>();
 #if DEBUG
+                    // This certificate is a self-signed certificate loaded from the local certificate store. It is used for development purposes only. In production, a valid certificate should be used.
                     if (_certificate != null)
                         webBuilder.UseKestrel(options => options.ConfigureEndpointDefaults(listenOptions => listenOptions.UseHttps(_certificate)));
 #endif

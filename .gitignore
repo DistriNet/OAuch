@@ -356,3 +356,4 @@ MigrationBackup/
 /src/OAuch/OAuch/oauch.db-shm.org
 /src/OAuch/OAuch/oauch.db-wal.org
 /src/OAuch/OAuch/oauch.db.org
+/.dotnet
