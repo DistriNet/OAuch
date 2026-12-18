@@ -53,6 +53,18 @@ This starts the OAuch container and makes it available at:
 
     https://localhost:8443
 
+By default, the container generates a self-signed HTTPS certificate (stored in the `/db` volume, so it survives restarts and is renewed automatically before it expires). Your browser will show a certificate warning. To use your own certificate instead, mount it into the container and point to it with the standard Kestrel settings:
+
+    # PFX file
+    docker run --name oauch -p 8443:443 -v ./db:/db -v ./certs:/certs \
+      -e Kestrel__Certificates__Default__Path=/certs/cert.pfx \
+      -e Kestrel__Certificates__Default__Password=<password> oauch:latest
+
+    # PEM files
+    docker run --name oauch -p 8443:443 -v ./db:/db -v ./certs:/certs \
+      -e Kestrel__Certificates__Default__Path=/certs/cert.pem \
+      -e Kestrel__Certificates__Default__KeyPath=/certs/key.pem oauch:latest
+
 **Online version**
 
 Alternatively, you can try OAuch on <https://oauch.io/>
