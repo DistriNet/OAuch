@@ -57,7 +57,7 @@
 - There are no automated test cases to run yet as part of normal validation, so for generated code the default verification step is to build the solution and confirm the build result.
 
 ## Git workflow
-- Never commit directly to `main` or `master`.
+- Never commit directly to `main` or `master` (unless explicitly asked).
 - Create a new branch for each task.
 - Prefer branch names like `ai/<task-slug>`.
 - Make local changes first; do not push automatically unless the user explicitly asks.
