@@ -26,7 +26,7 @@
         string shortId = HelperMethods.ShortenTestId(Model.Test.TestId);
         string category = HelperMethods.GetTestCategory(shortId);
         string testClass = shortId.Substring(category.Length + 1);
-        return $"https://github.com/DistriNet/OAuch/blob/main/src/OAuch/OAuch.Tests/Tests/{category}/{testClass}.cs";
+        return $"https://github.com/DistriNet/OAuch/blob/main/src/OAuch/OAuch.Compliance/Tests/{category}/{testClass}.cs";
     }
 }
 <div class="row">
