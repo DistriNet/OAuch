@@ -39,10 +39,10 @@ namespace OAuch.Compliance.Tests.Revocation {
                 return;
             }
 
-            var provider = flows.CreateProvider(Context, rt, false, false, false);
+            var provider = flows.CreateProvider(Context, AlternativeClient.HasDifferentId, mustHaveRefresh: rt);
             if (provider == null) {
                 Result.Outcome = TestOutcomes.Skipped;
-                LogInfo("Could not find a working flow");
+                LogInfo("No eligible flow uses a client ID different from the alternative client ID.");
                 return;
             }
 
@@ -54,7 +54,7 @@ namespace OAuch.Compliance.Tests.Revocation {
             }
 
             var alternativeSettings = Context.SiteSettings with {
-                DefaultClient = Context.SiteSettings.AlternativeClient
+                DefaultClient = AlternativeClient.ForRequest(Context.SiteSettings)
             };
             var revoker = provider.CreateRevocationProvider(alternativeSettings)!;
 

@@ -33,10 +33,10 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                 return;
             }
 
-            var provider = flows.CreateProvider(Context, (f, p) => f.HasRefreshTokens);
-            if (provider == null) { // no provider with refresh tokens found
+            var provider = flows.CreateProvider(Context, AlternativeClient.HasDifferentId, mustHaveRefresh: true);
+            if (provider == null) {
                 Result.Outcome = TestOutcomes.Skipped;
-                LogInfo("Could not find a working flow that returns refresh tokens");
+                LogInfo("No working flow returns refresh tokens with a client ID different from the alternative client ID.");
                 return;
             }
 
@@ -48,7 +48,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
             }
 
             var postSettings = this.Context.SiteSettings with {
-                DefaultClient = Context.SiteSettings.AlternativeClient
+                DefaultClient = AlternativeClient.ForRequest(Context.SiteSettings)
             };
             var refreshProvider = provider.CreateRefreshProvider(postSettings);
             var refreshedResult = await refreshProvider.RefreshToken(result.RefreshToken);
@@ -57,7 +57,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                 LogInfo("No token was issued to the wrong client id");
             } else {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-                LogInfo("Valid token received after authenticating with wrong client id");
+                LogInfo("Valid token received using the alternative client ID");
             }
         }
     }

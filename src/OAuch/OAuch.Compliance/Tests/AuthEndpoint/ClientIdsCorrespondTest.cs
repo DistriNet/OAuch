@@ -43,9 +43,10 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
                 return;
             }
 
-            var prov = flows.CreateProviderWithStage<RewriteAsJarJwt, Dictionary<string, string?>, Dictionary<string, string?>>(Context);
+            var prov = flows.CreateProviderWithStage<RewriteAsJarJwt, Dictionary<string, string?>, Dictionary<string, string?>>(Context, AlternativeClient.HasDifferentId);
             if (prov == null) {
-                Result.Outcome = TestOutcomes.Skipped; // no providers that support the PAR standard (weird, should not happen here, because we know PAR is supported)
+                LogInfo("No working JAR flow uses a client ID different from the alternative client ID.");
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
             prov.Pipeline.Replace<RewriteAsJarJwt, Dictionary<string, string?>, Dictionary<string, string?>>(new ChangeClientInRequest());

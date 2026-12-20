@@ -42,9 +42,10 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
                 return;
             }
 
-            var prov = flows.CreateProviderWithStage<PushAuthorizationRequest, Dictionary<string, string?>, Dictionary<string, string?>>(Context);
+            var prov = flows.CreateProviderWithStage<PushAuthorizationRequest, Dictionary<string, string?>, Dictionary<string, string?>>(Context, AlternativeClient.HasDifferentId);
             if (prov == null) {
-                Result.Outcome = TestOutcomes.Skipped; // no providers that support the PAR standard (weird, should not happen here, because we know PAR is supported)
+                LogInfo("No working PAR flow uses a client ID different from the alternative client ID.");
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
             prov.Pipeline.AddAfter<PushAuthorizationRequest, Dictionary<string, string?>, Dictionary<string, string?>>(new ChangeClientToAlternative());

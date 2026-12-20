@@ -37,11 +37,11 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                 return;
             }
 
-            var provider = flows.CreateProviderWithStage<CreateTokenRequest, Dictionary<string, string?>, HttpRequest>(this.Context,
-                (f, p) => f.HasAuthorizationCodes);
+            var provider = flows.CreateProviderWithStage<CreateTokenRequest, Dictionary<string, string?>, HttpRequest>(
+                Context, AlternativeClient.HasDifferentId, mustHaveCodes: true);
             if (provider == null) {
                 Result.Outcome = TestOutcomes.Skipped;
-                LogInfo("Could not find a working flow with authorization codes");
+                LogInfo("No working authorization code flow uses a client ID different from the alternative client ID.");
                 return;
             }
 
@@ -63,7 +63,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                 request.Headers[HttpRequestHeaders.ContentType] = "application/x-www-form-urlencoded";
                 if (tokenUri.IsSecure())
                     request.ClientCertificates = []; // do not use mTLS authentication
-                OAuthHelper.AddClientAuthentication(tokenProvider.SiteSettings, request.Headers, parameters, tokenProvider.SiteSettings.AlternativeClient);
+                OAuthHelper.AddClientAuthentication(tokenProvider.SiteSettings, request.Headers, parameters, AlternativeClient.ForRequest(tokenProvider.SiteSettings));
                 request.Content = EncodingHelper.FormUrlEncode(parameters);
                 return Task.FromResult<HttpRequest?>(request);
             }

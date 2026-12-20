@@ -4,15 +4,15 @@ using OAuch.Protocols.OAuth2.BuildingBlocks;
 using OAuch.Shared;
 using OAuch.Shared.Enumerations;
 using OAuch.Shared.Logging;
+using OAuch.Shared.Settings;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 
 namespace OAuch.Compliance.Tests.Features {
     public class AlternativeClientSupportedTest : Test {
         public override string Title => "Can the alternative client obtain an access token";
-        public override string Description => "This test checks whether a distinct alternative client can obtain an access token using client_secret_basic or client_secret_post.";
+        public override string Description => "This test checks whether a distinct alternative client can obtain an access token as a public client or using client_secret_basic or client_secret_post.";
         public override TestResultFormatter ResultFormatter => TestResultFormatter.YesGoodNoBad;
         public override Type ResultType => typeof(AlternativeClientSupportedTestResult);
     }
@@ -22,14 +22,25 @@ namespace OAuch.Compliance.Tests.Features {
         public override Type ImplementationType => typeof(AlternativeClientSupportedTestImplementation);
     }
 
+    internal static class AlternativeClient {
+        // TokenProvider has already applied the main client's override for this grant.
+        public static bool HasDifferentId(TokenProviderFactory _, TokenProvider provider) =>
+            provider.SiteSettings.DefaultClient.ClientId != provider.SiteSettings.AlternativeClient.ClientId;
+
+        public static ClientSettings ForRequest(SiteSettings settings) {
+            var client = settings.AlternativeClient;
+            // The form encoder omits null fields. Keep the saved settings unchanged.
+            return string.IsNullOrWhiteSpace(client.ClientSecret) ? client with { ClientSecret = null } : client;
+        }
+    }
+
     public class AlternativeClientSupportedTestImplementation : TestImplementation {
         public AlternativeClientSupportedTestImplementation(TestRunContext context, AlternativeClientSupportedTestResult result, HasSupportedFlowsTestResult flows)
             : base(context, result, flows) { }
 
         public override async Task Run() {
             var settings = Context.SiteSettings;
-            var alternative = settings.AlternativeClient;
-            if (string.IsNullOrWhiteSpace(alternative?.ClientId)) {
+            if (string.IsNullOrWhiteSpace(settings.AlternativeClient?.ClientId)) {
                 LogInfo("No alternative client ID was configured.");
                 Result.Outcome = TestOutcomes.Skipped;
                 return;
@@ -37,20 +48,14 @@ namespace OAuch.Compliance.Tests.Features {
 
             if (settings.ClientAuthenticationMechanism is not (ClientAuthenticationMechanisms.ClientSecretBasic or ClientAuthenticationMechanisms.ClientSecretPost)
                 || settings.CertificateId != null || settings.ClientCertificates.Count > 0) {
-                LogInfo("The alternative client supports only client_secret_basic or client_secret_post without a client certificate.");
-                Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-                return;
-            }
-            if (string.IsNullOrWhiteSpace(alternative.ClientSecret)) {
-                LogInfo("The alternative client requires a client secret.");
+                LogInfo("Alternative clients cannot use JWT client authentication or client certificates.");
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                 return;
             }
 
-            var flows = GetDependency<HasSupportedFlowsTestResult>(true);
-            if (settings.DefaultClient.ClientId == alternative.ClientId ||
-                flows?.GetFactories().Any(f => settings.GetClient(f.FlowType).ClientId == alternative.ClientId) == true) {
-                LogInfo("The alternative client ID must differ from the main client ID and its working grant overrides.");
+            var alternative = AlternativeClient.ForRequest(settings);
+            if (settings.DefaultClient.ClientId == alternative.ClientId) {
+                LogInfo("The alternative client ID must differ from the default client ID.");
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                 return;
             }
@@ -66,9 +71,12 @@ namespace OAuch.Compliance.Tests.Features {
                 State = new StateCollection(),
                 Log = LogContext.NullLogger
             };
-            var provider = flows?.CreateProviderWithStage<CreateTokenRequest, Dictionary<string, string?>, HttpRequest>(alternativeContext);
+            var flows = GetDependency<HasSupportedFlowsTestResult>(true);
+            // The client credentials grant requires a confidential client (RFC 6749 section 4.4).
+            var provider = flows?.CreateProviderWithStage<CreateTokenRequest, Dictionary<string, string?>, HttpRequest>(
+                alternativeContext, (f, _) => alternative.ClientSecret != null || f.FlowType != OAuthHelper.CLIENT_CREDENTIALS_FLOW_TYPE);
             if (provider == null) {
-                LogInfo("No working grant uses the token endpoint to obtain an access token.");
+                LogInfo("No working token endpoint grant is applicable to the alternative client.");
                 Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
