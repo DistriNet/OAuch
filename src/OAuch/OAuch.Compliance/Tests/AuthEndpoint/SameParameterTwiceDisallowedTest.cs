@@ -41,7 +41,13 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
             provider.Pipeline.AddAfter<BuildAuthorizationUrl, Dictionary<string, string?>, string>(processor);
 
             var result = await provider.GetToken();
-            if (result.AccessToken == null) {
+            if (result.AuthorizationResponse is not { WasCallbackStalled: false, UnexpectedError: null }
+                || (result.AuthorizationResponse.Error is not ("invalid_request") && result.AuthorizationResponse.Code == null && result.AuthorizationResponse.AccessToken == null && result.AuthorizationResponse.IdentityToken == null)) {
+                LogInfo("No conclusive authorization response was received.");
+                Result.Outcome = TestOutcomes.Failed;
+                return;
+            }
+            if (result.AuthorizationResponse.Error != null) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
             } else {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;

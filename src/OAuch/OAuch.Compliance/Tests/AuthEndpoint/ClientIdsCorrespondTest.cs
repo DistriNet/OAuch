@@ -31,8 +31,14 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
                 return;
             }
 
-            if (Context.SiteSettings.AlternativeClient == null) {
+            if (string.IsNullOrWhiteSpace(Context.SiteSettings.AlternativeClient?.ClientId)) {
                 Result.Outcome = TestOutcomes.Skipped; // no alternative client to test with
+                return;
+            }
+
+            if (!Context.SiteSettings.UseRequestParameter) {
+                LogInfo("The selected configuration does not send a request object.");
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
 
@@ -43,14 +49,20 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
             }
 
             var prov = flows.CreateProviderWithStage<RewriteAsJarJwt, Dictionary<string, string?>, Dictionary<string, string?>>(Context);
-            if (prov == null) {
+            if (prov == null || prov.SiteSettings.DefaultClient.ClientId == Context.SiteSettings.AlternativeClient.ClientId) {
                 Result.Outcome = TestOutcomes.Skipped; // no providers that support the PAR standard (weird, should not happen here, because we know PAR is supported)
                 return;
             }
             prov.Pipeline.Replace<RewriteAsJarJwt, Dictionary<string, string?>, Dictionary<string, string?>>(new ChangeClientInRequest());
 
             var result = await prov.GetToken();
-            if (result.AccessToken == null && result.IdentityToken == null) {
+            if (result.AuthorizationResponse is not { WasCallbackStalled: false, UnexpectedError: null }
+                || (result.AuthorizationResponse.Error is not ("invalid_request" or "invalid_request_object" or "invalid_client") && result.AuthorizationResponse.Code == null && result.AuthorizationResponse.AccessToken == null && result.AuthorizationResponse.IdentityToken == null)) {
+                LogInfo("No conclusive authorization response was received.");
+                Result.Outcome = TestOutcomes.Failed;
+                return;
+            }
+            if (result.AuthorizationResponse.Error != null) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                 LogInfo("The server detected the invalid client id.");
             } else {

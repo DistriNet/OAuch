@@ -34,6 +34,12 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
                 return;
             }
 
+            if (!Context.SiteSettings.UseRequestParameter) {
+                LogInfo("The selected configuration does not send a request object.");
+                Result.Outcome = TestOutcomes.Skipped;
+                return;
+            }
+
             var flows = GetDependency<HasSupportedFlowsTestResult>(true);
             if (flows == null) {
                 Result.Outcome = TestOutcomes.Skipped;
@@ -48,7 +54,13 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
             prov.Pipeline.Replace<RewriteAsJarJwt, Dictionary<string, string?>, Dictionary<string, string?>>(new ModifyJarSignature());
 
             var result = await prov.GetToken();
-            if (result.AccessToken == null && result.IdentityToken == null) {
+            if (result.AuthorizationResponse is not { WasCallbackStalled: false, UnexpectedError: null }
+                || (result.AuthorizationResponse.Error is not ("invalid_request" or "invalid_request_object" or "invalid_client") && result.AuthorizationResponse.Code == null && result.AuthorizationResponse.AccessToken == null && result.AuthorizationResponse.IdentityToken == null)) {
+                LogInfo("No conclusive authorization response was received.");
+                Result.Outcome = TestOutcomes.Failed;
+                return;
+            }
+            if (result.AuthorizationResponse.Error != null) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                 LogInfo("The server detected the invalid signature.");
             } else {
