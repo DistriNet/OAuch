@@ -1,7 +1,6 @@
 ﻿using OAuch.Compliance.Tests.DocumentSupport;
 using OAuch.Compliance.Tests.Features;
 using OAuch.Protocols.OAuth2;
-using OAuch.Protocols.OAuth2.BuildingBlocks;
 using OAuch.Shared;
 using OAuch.Shared.Enumerations;
 using System;
@@ -28,7 +27,7 @@ namespace OAuch.Compliance.Tests.Revocation {
                 return;
             }
 
-            if (string.IsNullOrWhiteSpace(Context.SiteSettings.AlternativeClient?.ClientId)) {
+            if (string.IsNullOrEmpty(Context.SiteSettings.AlternativeClient.ClientId)) {
                 Result.Outcome = TestOutcomes.Skipped;
                 LogInfo("This test requires an alternative client identifier");
                 return;
@@ -44,14 +43,6 @@ namespace OAuch.Compliance.Tests.Revocation {
             if (provider == null) {
                 Result.Outcome = TestOutcomes.Skipped;
                 LogInfo("Could not find a working flow");
-                return;
-            }
-
-            if (Context.SiteSettings.AlternativeClient.ClientId == provider.SiteSettings.DefaultClient.ClientId ||
-                provider.SiteSettings.ClientCertificates.Count > 0 ||
-                provider.SiteSettings.ClientAuthenticationMechanism == ClientAuthenticationMechanisms.PrivateKeyJwt) {
-                LogInfo("A distinct alternative client with independent credentials is required.");
-                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
 
@@ -77,16 +68,12 @@ namespace OAuch.Compliance.Tests.Revocation {
                 return; // weird
             }
 
-            var response = revoker.Pipeline.FindProcessor<GetServerResponseFromHttpResponse>();
             if (succeeded) {
-                LogInfo("The endpoint acknowledged the request, but the response does not establish whether the token was revoked.");
-                Result.Outcome = TestOutcomes.Skipped;
-            } else if (response?.Error == "invalid_grant") {
-                LogInfo("The revocation endpoint rejected the token for the alternative client.");
-                Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
+                LogInfo("The server accepted the revocation request with the wrong client id");
+                Result.Outcome = TestOutcomes.SpecificationNotImplemented;
             } else {
-                LogInfo("The response did not establish whether revocation was bound to the client.");
-                Result.Outcome = TestOutcomes.Failed;
+                LogInfo("The server rejected the revocation request with the wrong client id");
+                Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
             }
         }
     }
