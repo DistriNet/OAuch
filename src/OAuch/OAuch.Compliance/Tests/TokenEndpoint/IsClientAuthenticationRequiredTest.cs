@@ -42,7 +42,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                 }
             };
             var provider = flows.CreateProviderWithStage<CreateTokenRequest, Dictionary<string, string?>, HttpRequest>(basicContext,
-                (f, p) => p.Context.SiteSettings.IsConfidentialClient);
+                (f, p) => (Context.SiteSettings with { DefaultClient = p.SiteSettings.DefaultClient }).IsConfidentialClient);
             if (provider == null) { // no confidential provider found
                 // check if a flow that supports client authentication is working (without client authentication)
                 string[] aflows = [OAuthHelper.CODE_FLOW_TYPE, OAuthHelper.CODE_IDTOKEN_FLOW_TYPE, OAuthHelper.CODE_IDTOKEN_TOKEN_FLOW_TYPE, OAuthHelper.CODE_TOKEN_FLOW_TYPE, OAuthHelper.DEVICE_FLOW_TYPE, OAuthHelper.CLIENT_CREDENTIALS_FLOW_TYPE, OAuthHelper.PASSWORD_FLOW_TYPE];
@@ -60,9 +60,17 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
             provider.Pipeline.AddAfter<CreateTokenRequest, Dictionary<string, string?>, HttpRequest>(processor);
 
             var result = await provider.GetToken();
+            if (result.UnexpectedError != null || (result.AccessToken == null && result.TokenResponse?.Error is not ("invalid_request" or "invalid_client" or "unauthorized_client"))) {
+                Result.Outcome = TestOutcomes.Failed;
+                return;
+            }
             if (result.AccessToken == null) {
                 processor.RemoveClientId = true;
                 result = await provider.GetToken();
+                if (result.UnexpectedError != null || (result.AccessToken == null && result.TokenResponse?.Error is not ("invalid_request" or "invalid_client" or "unauthorized_client"))) {
+                    Result.Outcome = TestOutcomes.Failed;
+                    return;
+                }
             }
 
             if (result.AccessToken == null) {

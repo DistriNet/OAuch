@@ -46,7 +46,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                 return; // should not happen
             }
 
-            var postSettings = this.Context.SiteSettings with {
+            var postSettings = provider.SiteSettings with {
                 ClientAuthenticationMechanism = ClientAuthenticationMechanisms.ClientSecretPost, // force post authentication
                 ClientCertificates = []
             };
@@ -55,9 +55,17 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
             refreshProvider.Pipeline.AddAfter<CreateTokenRequest, Dictionary<string, string?>, HttpRequest>(processor);
 
             var refreshedResult = await refreshProvider.RefreshToken(result.RefreshToken);
+            if (refreshedResult.UnexpectedError != null || (refreshedResult.AccessToken == null && refreshedResult.TokenResponse?.Error is not ("invalid_request" or "invalid_client" or "unauthorized_client"))) {
+                Result.Outcome = TestOutcomes.Failed;
+                return;
+            }
             if (refreshedResult.AccessToken == null) {
                 processor.RemoveClientId = true;
                 refreshedResult = await refreshProvider.RefreshToken(result.RefreshToken);
+                if (refreshedResult.UnexpectedError != null || (refreshedResult.AccessToken == null && refreshedResult.TokenResponse?.Error is not ("invalid_request" or "invalid_client" or "unauthorized_client"))) {
+                    Result.Outcome = TestOutcomes.Failed;
+                    return;
+                }
                 if (refreshedResult.AccessToken == null) {
                     Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                 } else {

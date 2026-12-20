@@ -51,7 +51,12 @@ namespace OAuch.Compliance.Tests.Jwt {
                 }
 
                 var result = await provider.GetToken();
-                if (result.AccessToken == null) {
+                if (result.UnexpectedError != null || (result.AccessToken == null && result.TokenResponse?.Error is not ("invalid_client" or "unauthorized_client" or "invalid_request"))) {
+                LogInfo("The exchange did not return a token or a relevant OAuth error.");
+                Result.Outcome = TestOutcomes.Failed;
+                return;
+            }
+            if (result.AccessToken == null) {
                     Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                     LogInfo("The token endpoint did not return a valid token after authenticating the client with a JWT");
                 } else {

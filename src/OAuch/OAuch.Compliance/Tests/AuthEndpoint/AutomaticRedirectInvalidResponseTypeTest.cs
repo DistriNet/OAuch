@@ -40,6 +40,10 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
             provider.Pipeline.AddAfter<GetAuthParameters, bool, Dictionary<string, string?>>(processor);
 
             var result = await provider.GetToken();
+            if (result.AuthorizationResponse == null) {
+                Result.Outcome = TestOutcomes.Failed;
+                return;
+            }
             if (result.IsValid) {
                 LogInfo("The authorization server accepts invalid response types");
                 Result.Outcome = TestOutcomes.Skipped;
@@ -52,6 +56,10 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
                 // retry the test, but now with prompt=none
                 processor.RequestNoPrompt = true;
                 result = await provider.GetToken();
+                if (result.AuthorizationResponse == null) {
+                    Result.Outcome = TestOutcomes.Failed;
+                    return;
+                }
                 if (result.IsValid) {
                     LogInfo("The authorization server accepts invalid response types");
                     Result.Outcome = TestOutcomes.Skipped;
