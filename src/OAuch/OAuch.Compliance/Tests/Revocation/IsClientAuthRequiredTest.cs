@@ -36,7 +36,7 @@ namespace OAuch.Compliance.Tests.Revocation {
 
             var provider = flows.CreateProvider(Context,
                 (fact, tp) => tp.SiteSettings.IsConfidentialClient,
-                rt, false, false, false);
+                mustHaveAccessTokens: !rt, mustHaveRefresh: rt);
             if (provider == null) {
                 Result.Outcome = TestOutcomes.Skipped;
                 LogInfo("Could not find a working flow that uses a confidential client");
