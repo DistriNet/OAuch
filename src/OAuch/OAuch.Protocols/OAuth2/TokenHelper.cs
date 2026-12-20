@@ -15,7 +15,11 @@ namespace OAuch.Protocols.OAuth2 {
                 var dict = new Dictionary<string, string>();
                 CopyDictionary(result.AuthorizationResponse?.Items, dict);
                 CopyDictionary(result.TokenResponse?.Items, dict);
-                list.Add(new ValidToken(provider.FlowType, DateTime.Now, result.ParRequestUri, dict));
+                list.Add(new ValidToken(provider.FlowType, DateTime.Now, result.ParRequestUri, dict) {
+                    // In hybrid flows a token response can overwrite the authorization response.
+                    AuthorizationIdentityToken = result.AuthorizationResponse?.Code != null ? result.AuthorizationResponse.IdentityToken : null,
+                    AuthorizationAccessToken = result.AuthorizationResponse?.Code != null ? result.AuthorizationResponse.AccessToken : null
+                });
             }
 
             static void CopyDictionary(IDictionary<string, string>? src, IDictionary<string, string> dest) {
@@ -56,6 +60,11 @@ namespace OAuch.Protocols.OAuth2 {
         [JsonProperty]
         public string? ParRequestUri { get; }
 
+
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string? AuthorizationIdentityToken { get; init; }
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string? AuthorizationAccessToken { get; init; }
 
         public string? GetItem(string key) {
             if (Items != null && Items.TryGetValue(key, out var value)) {

@@ -4,7 +4,6 @@ using OAuch.Protocols.OAuth2;
 using OAuch.Shared;
 using OAuch.Shared.Enumerations;
 using System;
-using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -29,28 +28,28 @@ namespace OAuch.Compliance.Tests.IdTokens {
                 return Task.CompletedTask;
             }
 
-            var idTokens = TokenHelper.GetAllTokenResults(Context).Where(vt => !string.IsNullOrEmpty(vt.IdentityToken) && !string.IsNullOrEmpty(vt.AuthorizationCode));
-            foreach (var idToken in idTokens) {
-                var jwtIdToken = JsonWebToken.CreateFromString(idToken?.IdentityToken, Context.Log);
+            foreach (var sample in TokenHelper.GetAllTokenResults(Context)) {
+                var hybrid = sample.FlowType == OAuthHelper.CODE_IDTOKEN_FLOW_TYPE || sample.FlowType == OAuthHelper.CODE_IDTOKEN_TOKEN_FLOW_TYPE;
+                // Older hybrid samples do not identify which endpoint issued the cached ID token.
+                if (hybrid && sample.AuthorizationIdentityToken == null)
+                    continue;
+
+                var value = sample.AuthorizationCode;
+                var identityToken = hybrid ? sample.AuthorizationIdentityToken : sample.IdentityToken;
+                if (string.IsNullOrEmpty(value))
+                    continue;
+
+                var jwtIdToken = JsonWebToken.CreateFromString(identityToken, Context.Log);
                 string? hashInIdToken = jwtIdToken?.Claims.CodeHash;
                 if (jwtIdToken != null && hashInIdToken != null) {
-                    string? computedHash = null;
                     var hash = jwtIdToken.Header.Algorithm?.Hash;
-                    if (idToken?.AuthorizationCode == null) {
-                        LogInfo("The identity token contains an 'c_hash' claim, but no authorization code is present in the authorization response");
-                    } else {
-                        if (hash != null) {
-                            var hashed = hash.ComputeHash(Encoding.ASCII.GetBytes(idToken.AuthorizationCode));
-                            computedHash = EncodingHelper.Base64UrlEncode(hashed, 0, hashed.Length / 2);
-                            LogInfo("Received an access token from the server with the value: " + idToken.AccessToken);
-                        } else {
-                            LogInfo("Unable to recreate the access token hash, because the ID token did not include a (supported) algorithm claim.");
-                        }
+                    if (hash == null) {
+                        LogInfo("Cannot compute the authorization code hash with the ID token algorithm.");
+                        continue;
                     }
-                    if (computedHash == null) {
-                        LogInfo("The hash of the authorization code in the ID token is not what is expected", computedHash, hashInIdToken);
-                        Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-                    } else if (computedHash == hashInIdToken) {
+                    var hashed = hash.ComputeHash(Encoding.ASCII.GetBytes(value));
+                    var computedHash = EncodingHelper.Base64UrlEncode(hashed, 0, hashed.Length / 2);
+                    if (computedHash == hashInIdToken) {
                         LogInfo("The ID token contains a valid authorization code hash");
                         Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                     } else {
@@ -60,7 +59,7 @@ namespace OAuch.Compliance.Tests.IdTokens {
                     return Task.CompletedTask;
                 }
             }
-            LogInfo("No identity tokens found with a c_hash claim");
+            LogInfo("No evaluable ID token found with the c_hash claim");
             Result.Outcome = TestOutcomes.Skipped;
             return Task.CompletedTask;
         }

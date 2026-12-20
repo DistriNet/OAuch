@@ -28,22 +28,22 @@ namespace OAuch.Compliance.Tests.IdTokens {
                 return Task.CompletedTask;
             }
 
-            Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
-            int count = 0;
+            Result.Outcome = TestOutcomes.Skipped;
             var idTokens = TokenHelper.GetAllTokenResults(Context).Where(vt => vt.FlowType == OAuthHelper.IDTOKEN_TOKEN_FLOW_TYPE);
             foreach (var idToken in idTokens) {
-                var jwtIdToken = JsonWebToken.CreateFromString(idToken?.IdentityToken, Context.Log);
-                string? hashInIdToken = jwtIdToken?.Claims.AccessTokenHash;
-                if (jwtIdToken != null && hashInIdToken == null) {
+                var jwtIdToken = JsonWebToken.CreateFromString(idToken.IdentityToken, Context.Log);
+                if (jwtIdToken == null)
+                    continue;
+
+                if (string.IsNullOrEmpty(jwtIdToken.Claims.AccessTokenHash)) {
                     LogInfo("An identity token was issued over the implicit flow, but did not contain an 'at_hash' claim");
                     Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-                    break;
+                    return Task.CompletedTask;
                 }
-                count++;
+                Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
             }
-            if (count == 0) {
-                LogInfo("No identity tokens were issued over the implicit flow with 'id_token token' response type");
-                Result.Outcome = TestOutcomes.Skipped;
+            if (Result.Outcome == TestOutcomes.Skipped) {
+                LogInfo("No readable ID token from the required authorization response was available.");
             }
             return Task.CompletedTask;
         }
