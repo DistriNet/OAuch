@@ -39,9 +39,9 @@ namespace OAuch.Compliance.Tests.Features {
                     return;
                 }
 
-                if (OAuthHelper.IsOpenIdFlow(this.FlowType) && !OAuthHelper.HasOpenIdScope(this.Context.SiteSettings.DefaultClient.Scope)) {
+                if (OAuthHelper.IsOpenIdFlow(this.FlowType) && !OAuthHelper.HasOpenIdScope(this.Context.SiteSettings.GetClient(FlowType).Scope)) {
                     LogInfo("This flow is an OpenId-specific flow, but the scope does not include 'openid'");
-                    Result.Outcome = TestOutcomes.SpecificationNotImplemented;
+                    Result.Outcome = TestOutcomes.Skipped;
                     return;
                 }
 
@@ -49,6 +49,10 @@ namespace OAuch.Compliance.Tests.Features {
                 var provider = CreateProvider(settings, this.Context);
                 provider.OnSendingRedirect += Provider_OnSendingRedirect;
                 var response = await provider.GetToken();
+                if (response.UnexpectedError != null || response.AuthorizationResponse?.WasCallbackStalled == true) {
+                    Result.Outcome = TestOutcomes.Failed;
+                    return;
+                }
                 if (response.AccessToken != null || response.IdentityToken != null) {
                     bool isJwt = JsonWebToken.CreateFromString(response.AccessToken, Context.Log) != null;
                     ExtraInfo.Settings = settings;
@@ -57,11 +61,14 @@ namespace OAuch.Compliance.Tests.Features {
                     ExtraInfo.HasIdentityTokens = response.IdentityToken != null;
                     ExtraInfo.HasAuthorizationCodes = provider is AuthorizationCodeTokenProvider;
                     ExtraInfo.HasRefreshTokens = response.RefreshToken != null;
-                    ExtraInfo.HasDPoPTokens = response.TokenResponse?.TokenType == "DPoP";
+                    ExtraInfo.HasDPoPTokens = string.Equals(response.TokenResponse?.TokenType, "DPoP", StringComparison.OrdinalIgnoreCase);
                     Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
 
                     if (_authUrl != null)
                         Http.RegisterUrl(_authUrl);
+                } else if (FlowType == OAuthHelper.PASSWORD_FLOW_TYPE && response.TokenResponse?.Error is not ("unsupported_grant_type" or "unauthorized_client")) {
+                    LogInfo("The password grant could not be evaluated with the supplied credentials.");
+                    Result.Outcome = TestOutcomes.Failed;
                 } else {
                     Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                 }
