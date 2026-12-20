@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.SignalR;
 using OAuch.Compliance;
 using OAuch.Compliance.Tests;
+using OAuch.Compliance.Tests.Tokens;
 using OAuch.Database;
 using OAuch.Database.Entities;
 using OAuch.Helpers;
@@ -97,8 +98,20 @@ namespace OAuch.TestRuns {
             List<TestResult> resultsList;
             if (oldResults == null)
                 resultsList = [];
-            else
+            else {
                 resultsList = oldResults;
+                // Older runs stored the short test under its own ID with the one-hour result type.
+                var index = resultsList.FindIndex(r => r.TestId == typeof(ShortTokenTimeoutTest).FullName && r.GetType() == typeof(TokenTimeoutTestResult));
+                if (index >= 0) {
+                    var legacy = (TokenTimeoutTestResult)resultsList[index];
+                    resultsList[index] = new ShortTokenTimeoutTestResult(legacy.TestId) {
+                        StartedAt = legacy.StartedAt,
+                        Outcome = legacy.Outcome,
+                        TestLog = legacy.TestLog,
+                        ExtraInfo = legacy.ExtraInfo
+                    };
+                }
+            }
             var resultTypesList = resultsList.Select(tr => tr.GetType()).ToList();
             // add all the tests from the OAuth documents
             foreach (var doc in documents) {
