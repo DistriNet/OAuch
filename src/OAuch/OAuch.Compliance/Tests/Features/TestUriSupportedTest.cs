@@ -46,19 +46,30 @@ namespace OAuch.Compliance.Tests.Features {
             Result.Outcome = TestOutcomes.SpecificationNotImplemented;
             try {
                 var provider = flows.CreateAccessTokenProvider(Context);
+                if (provider == null) {
+                    LogInfo("No working flow issues access tokens.");
+                    Result.Outcome = TestOutcomes.Skipped;
+                    return;
+                }
                 var token = await provider.GetToken();
-                if (token.AccessToken == null)
-                    return; // weird
+                if (string.IsNullOrEmpty(token.AccessToken)) {
+                    Result.Outcome = TestOutcomes.Failed;
+                    return;
+                }
 
                 var request = new ApiRequest(Context);
+                var response = await request.Send(token);
                 ExtraInfo.ManualAccessTokenInUrl = request.ManualAccessTokenInUrl;
                 ExtraInfo.ManualAccessTokenInBody = request.ManualAccessTokenInBody;
                 ExtraInfo.ManualAccessTokenInHeader = request.ManualAccessTokenInHeader;
 
-                var response = await request.Send(token);
-                if (response.StatusCode.IsOk()) { // the call to the API worked; now try the call again without an access token
+                if ((int)response.StatusCode >= 500) {
+                    Result.Outcome = TestOutcomes.Failed;
+                } else if (response.StatusCode.IsOk()) { // the call to the API worked; now try the call again without an access token
                     response = await request.Send(new TokenResult());
-                    if (!response.StatusCode.IsOk()) {
+                    if ((int)response.StatusCode >= 500) {
+                        Result.Outcome = TestOutcomes.Failed;
+                    } else if (!response.StatusCode.IsOk()) {
                         Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                     }
                 }

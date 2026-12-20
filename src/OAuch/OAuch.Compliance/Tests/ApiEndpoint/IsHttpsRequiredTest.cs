@@ -47,9 +47,16 @@ namespace OAuch.Compliance.Tests.ApiEndpoint {
                 }
             };
             var token = await provider.GetToken();
+            if (string.IsNullOrEmpty(token.AccessToken)) {
+                LogInfo("No access token was available for the API check.");
+                Result.Outcome = TestOutcomes.Failed;
+                return;
+            }
             var request = new ApiRequest(unsafeContext);
             var response = await request.Send(token);
-            if (response.StatusCode.IsOk()) { // the call to the API worked
+            if ((int)response.StatusCode >= 500) {
+                Result.Outcome = TestOutcomes.Failed;
+            } else if (response.StatusCode.IsOk()) { // the call to the API worked
                 LogInfo("The API endpoint does not enforce HTTPS");
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
             } else {

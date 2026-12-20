@@ -27,7 +27,8 @@ namespace OAuch.Compliance.Tests.ApiEndpoint {
             if (testUri.ExtraInfo?.HasManualAccessToken == false) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
             } else {
-                Result.Outcome = TestOutcomes.SpecificationNotImplemented;
+                LogInfo("Manual token placement does not establish support for the default Authorization header.");
+                Result.Outcome = TestOutcomes.Skipped;
             }
             return Task.CompletedTask;
         }

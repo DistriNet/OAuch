@@ -26,13 +26,20 @@ namespace OAuch.Compliance.Tests.Features {
                 return;
             }
 
-            if (testUri.ExtraInfo?.ManualAccessTokenInUrl == true) {
-                LogInfo("The site is configured to include the access token in the URL of the API call");
-                Result.Outcome = TestOutcomes.SpecificationNotImplemented;
+            if (testUri.ExtraInfo == null || testUri.ExtraInfo.ManualAccessTokenInBody || testUri.ExtraInfo.ManualAccessTokenInHeader) {
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
-            if (testUri.ExtraInfo?.ManualAccessTokenInBody == true || testUri.ExtraInfo?.ManualAccessTokenInHeader == true) {
+
+            if (testUri.ExtraInfo.ManualAccessTokenInUrl) {
                 Result.Outcome = TestOutcomes.Skipped;
+                if (Uri.TryCreate(Context.SiteSettings.TestUri, UriKind.Absolute, out var uri)) {
+                    var value = System.Web.HttpUtility.ParseQueryString(uri.Query)["access_token"];
+                    if (value is ApiRequest.ACCESS_TOKEN_DELIM_RAW or ApiRequest.ACCESS_TOKEN_DELIM_URL) {
+                        LogInfo("The working API request used the access_token query parameter.");
+                        Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
+                    }
+                }
                 return;
             }
 
@@ -54,8 +61,10 @@ namespace OAuch.Compliance.Tests.Features {
             var response = await request.Send(token);
             if (response.StatusCode.IsOk()) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented; // this is a feature, not a countermeasure
-            } else {
+            } else if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden) {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
+            } else {
+                Result.Outcome = TestOutcomes.Failed;
             }
         }
         private class InsecureApiRequest : ApiRequest {

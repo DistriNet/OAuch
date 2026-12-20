@@ -19,7 +19,7 @@ namespace OAuch.Compliance.Tests.ApiEndpoint {
         public TokenAsQueryParameterDisabledTestImplementation(TestRunContext context, TokenAsQueryParameterDisabledTestResult result, TokenAsQueryParameterTestResult query) : base(context, result, query) { }
         public override Task Run() {
             var query = GetDependency<TokenAsQueryParameterTestResult>(false);
-            if (query == null || query.Outcome == TestOutcomes.Skipped) {
+            if (query?.Outcome is not (TestOutcomes.SpecificationFullyImplemented or TestOutcomes.SpecificationNotImplemented)) {
                 Result.Outcome = TestOutcomes.Skipped;
                 return Task.CompletedTask;
             }
