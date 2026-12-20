@@ -18,6 +18,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
     }
     public class RefreshTokenRevokedAfterUseInfo {
         public bool UsesTokenRotation { get; set; }
+        public bool? IssuedDPoPToken { get; set; }
     }
     public class RefreshTokenRevokedAfterUseTestImplementation : TestImplementation<RefreshTokenRevokedAfterUseInfo> {
         public RefreshTokenRevokedAfterUseTestImplementation(TestRunContext context, RefreshTokenRevokedAfterUseTestResult result, HasSupportedFlowsTestResult flows) : base(context, result, flows) { }
@@ -52,6 +53,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                 LogInfo("Provider could not refresh token");
                 return; // should not happen
             }
+            ExtraInfo.IssuedDPoPToken = string.Equals(result.TokenResponse?.TokenType, "DPoP", StringComparison.OrdinalIgnoreCase);
             ExtraInfo.UsesTokenRotation = refreshedResult.RefreshToken != result.RefreshToken;
             if (!ExtraInfo.UsesTokenRotation) {
                 Result.Outcome = TestOutcomes.Skipped;
