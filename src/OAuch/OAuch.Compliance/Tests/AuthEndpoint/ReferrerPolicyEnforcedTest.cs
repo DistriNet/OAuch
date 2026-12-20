@@ -43,6 +43,7 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
             request.AllowAutoRedirect = true;
             var response = await Http.SendRequest(request);
 
+            string[] safeHeaders = ["no-referrer", "origin", "origin-when-cross-origin", "same-origin", "strict-origin", "strict-origin-when-cross-origin"];
             var header = response.Headers.Get("Referrer-Policy");
             if (header != null) {
                 if (header.IndexOf(',') >= 0) {
@@ -51,8 +52,7 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
                 }
                 header = header.Trim();
                 // the server specifies a referrer policy; see if it's configured correctly
-                var safeHeaders = new string[] { "no-referrer", "origin", "origin-when-cross-origin", "same-origin", "strict-origin-when-cross-origin" };
-                Result.Outcome = safeHeaders.Any(sh => header == sh) ? TestOutcomes.SpecificationFullyImplemented : TestOutcomes.SpecificationNotImplemented;
+                Result.Outcome = safeHeaders.Contains(header, StringComparer.OrdinalIgnoreCase) ? TestOutcomes.SpecificationFullyImplemented : TestOutcomes.SpecificationNotImplemented;
                 if (Result.Outcome == TestOutcomes.SpecificationNotImplemented) {
                     LogInfo("A referrer policy was specified in an HTTP header, but it was not acceptable.", "one of: " + string.Join(", ", safeHeaders), header);
                 }
@@ -70,11 +70,11 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
             var document = parser.ParseDocument(htmlContents);
             var metaTags = document.QuerySelectorAll("meta");
             foreach (var metaTag in metaTags) {
-                if (metaTag?.Attributes["name"]?.Value == "referrer") {
-                    var value = metaTag.Attributes["content"]?.Value;
-                    var safeMetas = new string[] { "never", "origin" };
-                    Result.Outcome = safeMetas.Any(sm => value == sm) ? TestOutcomes.SpecificationFullyImplemented : TestOutcomes.SpecificationNotImplemented;
-                    if (Result.Outcome == TestOutcomes.SpecificationFullyImplemented) {
+                if (string.Equals(metaTag.Attributes["name"]?.Value, "referrer", StringComparison.OrdinalIgnoreCase)) {
+                    var value = metaTag.Attributes["content"]?.Value.Trim();
+                    string[] safeMetas = [.. safeHeaders, "never"];
+                    Result.Outcome = safeMetas.Contains(value, StringComparer.OrdinalIgnoreCase) ? TestOutcomes.SpecificationFullyImplemented : TestOutcomes.SpecificationNotImplemented;
+                    if (Result.Outcome == TestOutcomes.SpecificationNotImplemented) {
                         LogInfo("A referrer policy was specified as an HTML meta tag, but it was not acceptable.", "one of: " + string.Join(", ", safeMetas), value);
                     }
                     return;
