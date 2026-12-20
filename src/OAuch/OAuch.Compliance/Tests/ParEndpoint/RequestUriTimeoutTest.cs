@@ -48,7 +48,7 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
                 return;
             }
 
-            if (ExtraInfo.RequestUri == null) {
+            if (ExtraInfo.RequestUri == null || ExtraInfo.ResumeWhen == null) {
                 // request the URI
                 prov.Pipeline.AddAfter<PushAuthorizationRequest, Dictionary<string, string?>, Dictionary<string, string?>>(new CancelRequest());
 
@@ -63,16 +63,22 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
                     ExtraInfo.ResumeWhen = DateTime.Now.AddSeconds(token.ParRequestUriTimeout.Value);
                     LogInfo($"request_uri succesfully retrieved. Please resume this test run after {ExtraInfo.ResumeWhen.Value:HH:mm:ss} to complete the test.");
                 }
-            } else if (DateTime.Now > ExtraInfo.ResumeWhen!.Value) {
+            } else if (DateTime.Now >= ExtraInfo.ResumeWhen.Value) {
                 prov.Pipeline.Replace<PushAuthorizationRequest, Dictionary<string, string?>, Dictionary<string, string?>>(new OverrideRequestUri(ExtraInfo.RequestUri));
 
                 var token = await prov.GetToken();
-                if (token.AccessToken == null && token.IdentityToken == null) {
+                ExtraInfo.ResumeWhen = null;
+                var response = token.AuthorizationResponse;
+                if (response == null || response.WasCallbackStalled || response.UnexpectedError != null) {
+                    Result.Outcome = TestOutcomes.Failed;
+                } else if (response.Error is "invalid_request_uri" or "invalid_request") {
                     Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                     LogInfo("The request_uri timed out");
-                } else {
+                } else if (response.Code != null || response.AccessToken != null || response.IdentityToken != null) {
                     Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                     LogInfo("The request_uri was still valid after the timeout");
+                } else {
+                    Result.Outcome = TestOutcomes.Failed;
                 }
             }
         }

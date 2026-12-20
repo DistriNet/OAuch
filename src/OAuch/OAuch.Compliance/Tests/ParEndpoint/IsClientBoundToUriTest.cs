@@ -30,7 +30,7 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
                 return;
             }
 
-            if (Context.SiteSettings.AlternativeClient == null) {
+            if (string.IsNullOrWhiteSpace(Context.SiteSettings.AlternativeClient?.ClientId)) {
                 Result.Outcome = TestOutcomes.Skipped; // no alternative client to test with
                 return;
             }
@@ -42,25 +42,29 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
             }
 
             var prov = flows.CreateProviderWithStage<PushAuthorizationRequest, Dictionary<string, string?>, Dictionary<string, string?>>(Context);
-            if (prov == null) {
+            if (prov == null || prov.SiteSettings.DefaultClient.ClientId == Context.SiteSettings.AlternativeClient.ClientId) {
                 Result.Outcome = TestOutcomes.Skipped; // no providers that support the PAR standard (weird, should not happen here, because we know PAR is supported)
                 return;
             }
             prov.Pipeline.AddAfter<PushAuthorizationRequest, Dictionary<string, string?>, Dictionary<string, string?>>(new ChangeClientToAlternative());
 
             var result = await prov.GetToken();
-            if (result.AccessToken == null && result.IdentityToken == null) {
+            var response = result.AuthorizationResponse;
+            if (response == null || response.WasCallbackStalled || response.UnexpectedError != null) {
+                Result.Outcome = TestOutcomes.Failed;
+            } else if (response.Error is "invalid_request" or "invalid_client" or "invalid_request_uri") {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                 LogInfo("The server detected the invalid client id.");
-            } else {
+            } else if (response.Code != null || response.AccessToken != null || response.IdentityToken != null) {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-                LogInfo("The server issued a valid token to the wrong client.");
+                LogInfo("The authorization endpoint accepted the other client ID.");
+            } else {
+                Result.Outcome = TestOutcomes.Failed;
             }
         }
         class ChangeClientToAlternative : Processor<Dictionary<string, string?>, Dictionary<string, string?>> {
             public override Task<Dictionary<string, string?>?> Process(Dictionary<string, string?> value, IProvider provider, TokenResult tokenResult) {
                 value["client_id"] = provider.Context.SiteSettings.AlternativeClient.ClientId;
-                value["client_secret"] = provider.Context.SiteSettings.AlternativeClient.ClientSecret;
                 return Task.FromResult(value);
             }
         }

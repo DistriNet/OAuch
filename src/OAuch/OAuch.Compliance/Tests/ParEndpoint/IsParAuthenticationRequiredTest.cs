@@ -50,13 +50,27 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
                 return;
             }
 
-            var result = await prov.GetToken();
-            if (result.AccessToken == null && result.IdentityToken == null) {
-                Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
-                LogInfo("The request failed without PAR authentication");
-            } else {
+            if (!Context.SiteSettings.IsConfidentialClient || prov.SiteSettings.IsConfidentialClient || prov.SiteSettings.ClientCertificates.Count > 0) {
+                LogInfo("The configured client cannot demonstrate a change in authentication.");
+                Result.Outcome = TestOutcomes.Skipped;
+                return;
+            }
+
+            HttpServerResponse? parResponse = null;
+            prov.OnResponseReceived += (_, type, response) => {
+                if (type == UriTypes.ParUri)
+                    parResponse = ServerResponse.FromResponseBody(response);
+            };
+            await prov.GetToken();
+            if (parResponse?.IsValid == true && parResponse.Items.TryGetValue("request_uri", out var uri) && !string.IsNullOrWhiteSpace(uri)) {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-                LogInfo("The request succeeded without PAR authentication");
+                LogInfo("The PAR endpoint returned a request URI without client authentication.");
+            } else if (parResponse?.Error is "invalid_client" or "unauthorized_client") {
+                Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
+                LogInfo("The PAR endpoint rejected client authentication.");
+            } else {
+                Result.Outcome = TestOutcomes.Failed;
+                LogInfo("No conclusive PAR authentication response was received.");
             }
         }
     }
