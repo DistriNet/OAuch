@@ -34,7 +34,10 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                 return Task.CompletedTask;
             }
 
-            if (Context.SiteSettings.ClientAuthenticationMechanism == ClientAuthenticationMechanisms.PrivateKeyJwt || Context.SiteSettings.ClientCertificates.Count > 0) {
+            if (p.SiteSettings.ClientAuthenticationMechanism == ClientAuthenticationMechanisms.PrivateKeyJwt && string.IsNullOrWhiteSpace(p.SiteSettings.RequestSigningKey)) {
+                LogInfo("No request signing key was available to demonstrate private-key JWT authentication.");
+                Result.Outcome = TestOutcomes.Skipped;
+            } else if (p.SiteSettings.ClientAuthenticationMechanism == ClientAuthenticationMechanisms.PrivateKeyJwt || p.SiteSettings.ClientCertificates.Count > 0) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
             } else {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
