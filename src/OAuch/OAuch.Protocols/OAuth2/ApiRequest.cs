@@ -94,12 +94,14 @@ namespace OAuch.Protocols.OAuth2 {
             }
         }
 
+        public bool RetriedWithNewProof { get; private set; }
         public bool ManualAccessTokenInUrl { get; private set; }
         public bool ManualAccessTokenInBody { get; private set; }
         public bool ManualAccessTokenInHeader { get; private set; }
 
         public virtual async Task<HttpResponse> Send(TokenResult token) {
             try {
+                RetriedWithNewProof = false;
                 if (string.IsNullOrWhiteSpace(Settings.TestUri))
                     return HttpResponse.Invalid;
 
@@ -110,8 +112,10 @@ namespace OAuch.Protocols.OAuth2 {
                 if (response.StatusCode == HttpStatusCode.Unauthorized && dpopNonce != null) { // check if it is related to DPoP
                     // retry sending the request with the updated nonce
                     var dpop = OAuthHelper.CreateDPoPToken(Settings, request, token.AccessToken, dpopNonce);
-                    if (dpop != null)
+                    if (dpop != null) {
+                        RetriedWithNewProof = true;
                         request.Headers[HttpRequestHeaders.DPoP] = dpop;
+                    }
                     response = await Http.SendRequest(request);
                     dpopNonce = response.Headers.Get("DPoP-Nonce") ?? dpopNonce;
                 }

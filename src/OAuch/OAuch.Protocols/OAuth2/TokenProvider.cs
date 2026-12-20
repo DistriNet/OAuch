@@ -95,6 +95,8 @@ namespace OAuch.Protocols.OAuth2 {
         public TokenResult() {
             //
         }
+        [Newtonsoft.Json.JsonIgnore]
+        public bool RetriedWithNewProof { get; internal set; }
         public string? ParRequestUri { get; set; }
         public int? ParRequestUriTimeout { get; set; }
         public ServerResponse? AuthorizationResponse { get; set; }

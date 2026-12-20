@@ -42,7 +42,7 @@ namespace OAuch.Compliance.Tests.DPoP {
             }
 
             // Find a provider that uses the DPoP pipeline stage
-            var prov = flows.CreateProviderWithStage<AddDPoPHeader, HttpRequest, HttpRequest>(Context);
+            var prov = flows.CreateProviderWithStage<AddDPoPHeader, HttpRequest, HttpRequest>(Context, (factory, _) => factory.HasDPoPTokens);
             if (prov == null) {
                 Result.Outcome = TestOutcomes.Skipped; // no provider that produces DPoP proofs
                 return;
@@ -52,7 +52,13 @@ namespace OAuch.Compliance.Tests.DPoP {
             prov.Pipeline.Replace<AddDPoPHeader, HttpRequest, HttpRequest>(new UnsignedDPoPProcessor());
 
             var token = await prov.GetToken();
-            if (token.AccessToken == null && token.IdentityToken == null) {
+            if (token.RetriedWithNewProof || token.UnexpectedError != null ||
+                (token.TokenResponse?.AccessToken == null && token.TokenResponse?.Error != "invalid_dpop_proof")) {
+                LogInfo("The original DPoP request did not yield a conclusive token endpoint response.");
+                Result.Outcome = TestOutcomes.Failed;
+                return;
+            }
+            if (token.TokenResponse?.AccessToken == null) {
                 // token issuance failed when unsigned DPoP was presented => server requires a signature
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                 LogInfo("The server rejected the unsigned DPoP proof.");

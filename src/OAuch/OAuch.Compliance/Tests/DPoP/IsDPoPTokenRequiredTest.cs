@@ -44,6 +44,19 @@ namespace OAuch.Compliance.Tests.DPoP {
             if (string.IsNullOrWhiteSpace(token.AccessToken))
                 return; // weird
 
+            if (!string.Equals(token.TokenResponse?.TokenType, "DPoP", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(Context.SiteSettings.DPoPSigningKey))
+                return;
+
+            var baseline = new ApiRequest(Context);
+            var original = await baseline.Send(token);
+            if (baseline.ManualAccessTokenInUrl || baseline.ManualAccessTokenInBody || baseline.ManualAccessTokenInHeader)
+                return;
+            if (!original.StatusCode.IsOk()) {
+                LogInfo("The original DPoP request did not succeed.");
+                Result.Outcome = TestOutcomes.Failed;
+                return;
+            }
+
             var noDpopContext = Context with {
                 SiteSettings = Context.SiteSettings with {
                     DPoPSigningKey = null
@@ -52,8 +65,12 @@ namespace OAuch.Compliance.Tests.DPoP {
 
             var request = new ApiRequest(noDpopContext);
             var response = await request.Send(token);
-            if (!response.StatusCode.IsOk()) { // the call to the API worked; now try the call again without an access token
+            if (response.StatusCode.IsOk()) {
+                Result.Outcome = TestOutcomes.SpecificationNotImplemented;
+            } else if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
+            } else {
+                Result.Outcome = TestOutcomes.Failed;
             }
         }
     }

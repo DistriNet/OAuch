@@ -40,7 +40,7 @@ namespace OAuch.Compliance.Tests.DPoP {
                 return;
             }
 
-            var prov = flows.CreateProviderWithStage<AddDPoPHeader, HttpRequest, HttpRequest>(Context);
+            var prov = flows.CreateProviderWithStage<AddDPoPHeader, HttpRequest, HttpRequest>(Context, (factory, _) => factory.HasDPoPTokens);
             if (prov == null) {
                 Result.Outcome = TestOutcomes.Skipped;
                 return;
@@ -52,13 +52,21 @@ namespace OAuch.Compliance.Tests.DPoP {
             foreach (var claim in requiredClaims) {
                 processor.ClaimToRemove = claim;
                 var token = await prov.GetToken();
-                if (token.AccessToken != null || token.IdentityToken != null) {
+                if (token.RetriedWithNewProof || token.UnexpectedError != null ||
+                    (token.TokenResponse?.AccessToken == null && token.TokenResponse?.Error != "invalid_dpop_proof")) {
+                    LogInfo("The original DPoP request did not yield a conclusive token endpoint response.");
+                    Result.Outcome = TestOutcomes.Failed;
+                    return;
+                }
+                if (token.TokenResponse?.AccessToken != null) {
                     Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                     LogInfo($"The server accepted a DPoP proof without the required '{claim}' claim.");
                     return;
                 }
             }
-            Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
+            Result.Outcome = TestOutcomes.Skipped;
+            if (string.IsNullOrWhiteSpace(Context.SiteSettings.TestUri))
+                return;
 
             // Now test 'ath' claim (API request)
             var validProvider = flows.CreateProvider(Context, mustHaveDPoPTokens: true);
@@ -70,15 +78,37 @@ namespace OAuch.Compliance.Tests.DPoP {
                 return;
             }
 
+            if (!string.Equals(validToken.TokenResponse?.TokenType, "DPoP", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(Context.SiteSettings.DPoPSigningKey))
+                return;
+
+            var baseline = new ApiRequest(Context);
+            var original = await baseline.Send(validToken);
+            if (baseline.ManualAccessTokenInUrl || baseline.ManualAccessTokenInBody || baseline.ManualAccessTokenInHeader)
+                return;
+            if (!original.StatusCode.IsOk()) {
+                LogInfo("The original DPoP request did not succeed.");
+                Result.Outcome = TestOutcomes.Failed;
+                return;
+            }
+
             // Use a custom ApiRequest that removes 'ath' from the DPoP proof
             var apiRequest = new RemoveAthApiRequest(Context);
             var response = await apiRequest.Send(validToken);
+            if (!apiRequest.ProofInspected || apiRequest.RetriedWithNewProof) {
+                Result.Outcome = TestOutcomes.Failed;
+                return;
+            }
             if (response.StatusCode.IsOk()) {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                 LogInfo("The server accepted an API request with a DPoP proof missing the 'ath' claim.");
                 return;
             }
 
+            if (response.StatusCode is not (System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)) {
+                Result.Outcome = TestOutcomes.Failed;
+                return;
+            }
+            Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
             LogInfo("The server correctly rejected DPoP proofs missing required claims.");
         }
 
@@ -103,13 +133,14 @@ namespace OAuch.Compliance.Tests.DPoP {
 
         // Custom ApiRequest that removes the 'ath' claim from the DPoP proof
         public class RemoveAthApiRequest : ApiRequest {
+            public bool ProofInspected { get; private set; }
             public RemoveAthApiRequest(TestRunContext context) : base(context) { }
             protected override HttpRequest GetRequest(string uri, TokenResult token) {
                 var req = base.GetRequest(uri, token);
                 if (req.Headers.TryGetValue(HttpRequestHeaders.DPoP, out var dpop)) {
                     var builder = JwtTokenBuilder.CreateFromToken(dpop, Context.Log);
                     if (builder != null) {
-                        builder.Claims.Remove("ath");
+                        ProofInspected = builder.Claims.Remove("ath");
                         JsonWebKey key = JsonWebKey.Create(Context.SiteSettings.DPoPSigningKey)!;
                         req.Headers[HttpRequestHeaders.DPoP] = builder.Build(key.Algorithm!, key.TokenKey);
                     }

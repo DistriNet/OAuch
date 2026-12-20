@@ -39,7 +39,7 @@ namespace OAuch.Compliance.Tests.DPoP {
                 return;
             }
 
-            var prov = flows.CreateProviderWithStage<AddDPoPHeader, HttpRequest, HttpRequest>(Context);
+            var prov = flows.CreateProviderWithStage<AddDPoPHeader, HttpRequest, HttpRequest>(Context, (factory, _) => factory.HasDPoPTokens);
             if (prov == null) {
                 Result.Outcome = TestOutcomes.Skipped;
                 return;
@@ -50,11 +50,23 @@ namespace OAuch.Compliance.Tests.DPoP {
             prov.Pipeline.Replace<AddDPoPHeader, HttpRequest, HttpRequest>(processor);
 
             var token = await prov.GetToken();
-            if (token.AccessToken == null && token.IdentityToken == null) {
+            if (token.RetriedWithNewProof || token.UnexpectedError != null ||
+                (token.TokenResponse?.AccessToken == null && token.TokenResponse?.Error != "invalid_dpop_proof")) {
+                LogInfo("The original DPoP request did not yield a conclusive token endpoint response.");
+                Result.Outcome = TestOutcomes.Failed;
+                return;
+            }
+            if (token.TokenResponse?.AccessToken == null) {
                 // now try without typ
                 processor.RemoveTyp = true;
                 var token2 = await prov.GetToken();
-                if (token2.AccessToken == null && token2.IdentityToken == null) {
+                if (token2.RetriedWithNewProof || token2.UnexpectedError != null ||
+                    (token2.TokenResponse?.AccessToken == null && token2.TokenResponse?.Error != "invalid_dpop_proof")) {
+                    LogInfo("The original DPoP request did not yield a conclusive token endpoint response.");
+                    Result.Outcome = TestOutcomes.Failed;
+                    return;
+                }
+                if (token2.TokenResponse?.AccessToken == null) {
                     Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                     LogInfo("The server requires the 'typ' header to be set to 'dpop+JWT' in DPoP proofs.");
                 } else {
