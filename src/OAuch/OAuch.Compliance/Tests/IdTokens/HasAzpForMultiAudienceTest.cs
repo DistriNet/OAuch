@@ -23,9 +23,14 @@ namespace OAuch.Compliance.Tests.IdTokens {
             Result.Outcome = TestOutcomes.Skipped;
 
             var audience = idToken.Claims.Audience;
-            if (audience != null && audience.Count > 1 && string.IsNullOrWhiteSpace(idToken.Claims.AuthorizedParty)) {
+            if (audience == null || audience.Count <= 1)
+                return;
+
+            if (string.IsNullOrWhiteSpace(idToken.Claims.AuthorizedParty)) {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                 LogInfo("No authorized party claim was present in the identity token, even though multiple audiences were presented.");
+            } else {
+                Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
             }
         }
     }

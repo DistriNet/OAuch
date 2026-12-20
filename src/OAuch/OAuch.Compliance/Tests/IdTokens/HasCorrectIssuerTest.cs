@@ -24,11 +24,14 @@ namespace OAuch.Compliance.Tests.IdTokens {
             if (issuer == null) {
                 LogInfo("The token is missing the issuer (iss) claim");
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
+            } else if (string.IsNullOrWhiteSpace(Context.SiteSettings.OpenIdIssuer)) {
+                LogInfo("No expected issuer was configured.");
+                Result.Outcome = TestOutcomes.Skipped;
             } else if (!string.Equals(Context.SiteSettings.OpenIdIssuer, issuer)) {
                 LogInfo("The token's issuer is invalid", Context.SiteSettings.OpenIdIssuer, issuer);
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
             } else {
-                Result.Outcome = string.IsNullOrWhiteSpace(Context.SiteSettings.OpenIdIssuer) ? TestOutcomes.Skipped : TestOutcomes.SpecificationFullyImplemented;
+                Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
             }
         }
     }
