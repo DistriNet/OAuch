@@ -71,7 +71,8 @@ Preserve the following state key names and value types. `Find<T>` returns null f
 3. Check old data through load, display, save and reload. Include a completed run, a pending run, a retry, an older settings object with missing fields and a backup round trip. Verify IDs, types, outcomes, logs, state and certificate references. Resume uses the run snapshot and can append new cases. Retry clears the selected outcome and log children but retains `ExtraInfo` and shared state. Check for duplicate IDs, lost fields, dummy substitutions and unintended reruns. A successful build alone cannot verify these behaviors.
 
 ## HTTPS certificates
-- Kestrel listens on `https://*:443` (HTTP/1.1 and HTTP/2), configured in `appsettings.json`.
+- By default Kestrel listens on `https://*:443` (HTTP/1.1 and HTTP/2), configured in `appsettings.json`.
+- `OAUCH_HTTP_ONLY=true` replaces the configured Kestrel endpoints with HTTP/1.1 on port 8080 and skips certificate handling and HTTPS redirects. Use only locally or behind a TLS-terminating reverse proxy.
 - In `DEBUG` builds, `Program.cs` first tries to load a certificate from the Windows certificate store (CurrentUser, then LocalMachine) with subject `oauch.io`, then falls back to `localhost`.
 - Outside the Development environment, if no certificate is configured through the standard Kestrel settings (`Kestrel__Certificates__Default__*` or `Kestrel:Endpoints:Https:Certificate`), `Helpers/SelfSignedCertificateProvider.cs` generates a self-signed certificate (5-year validity, renewed 30 days before expiry) and persists it at the path in `SelfSignedCertificatePath` (`/db/selfsigned-certificate.pfx` in `appsettings.Docker.json`), so it survives container restarts.
 - A user-supplied certificate (PFX, or PEM with `KeyPath`) always takes precedence over the generated one.

@@ -26,8 +26,13 @@ RUN dotnet publish -c Release -o docker-build
 FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /OAuch
 COPY --from=build-env /OAuch/docker-build .
-# Expose port 443 to the outside
-EXPOSE 443
+# SQLite needs a writable directory even without a mounted volume or a generated certificate.
+RUN mkdir -p /db
+
+# HTTPS by default. Set OAUCH_HTTP_ONLY=true at runtime to listen only on HTTP port 8080.
+# OAuch configures Kestrel endpoints explicitly, so clear the base image's HTTP port setting.
+ENV ASPNETCORE_HTTP_PORTS=""
+EXPOSE 443 8080
 
 # HTTPS certificate: by default OAuch generates a self-signed certificate (kept in /db, so it survives restarts).
 # To use your own certificate, mount it and set one of these (standard Kestrel settings):

@@ -26,7 +26,15 @@ Where <username> is your docker hub username and 2026.12.18 is the version numbe
 
 
 
-To download the official OAuch docker images, run:
-   docker pull pieterphilippaerts/oauch-image
+To download the published OAuch image and prepare persistent storage:
+   docker pull pieterphilippaerts/oauch-image:latest
    docker volume create oauch-volume
-   docker run --name oauch -p 443:443 -v oauch-volume:/db pieterphilippaerts/oauch-image
+
+Choose one mode. Reuse the same volume or existing /db mount when switching modes.
+
+HTTPS (default) at https://localhost:8443 with a generated certificate or the certificate options above:
+   docker run --rm --name oauch -p 127.0.0.1:8443:443 -v oauch-volume:/db pieterphilippaerts/oauch-image:latest
+
+HTTP only at http://localhost:8080 without certificate handling or HTTPS redirects:
+   docker run --rm --name oauch -p 127.0.0.1:8080:8080 -v oauch-volume:/db -e OAUCH_HTTP_ONLY=true pieterphilippaerts/oauch-image:latest
+Keep plain HTTP local or behind a reverse proxy that provides HTTPS. See README.md for details.

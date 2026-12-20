@@ -111,12 +111,14 @@ namespace OAuch {
 #if !DEBUG 
             app.UseResponseCompression(); // Response Compression interferes with injected debug script from Visual Studio; only enable it on RELEASE
 #endif
-            app.UseHttpsRedirection();
+            if (!Program.HttpOnly) {
+                app.UseHttpsRedirection();
 
-            // rewrite www.oauch.io to oauch.io
-            var options = new RewriteOptions();
-            options.Rules.Add(new NonWwwRule());
-            app.UseRewriter(options);
+                // NonWwwRule also redirects to HTTPS.
+                var options = new RewriteOptions();
+                options.Rules.Add(new NonWwwRule());
+                app.UseRewriter(options);
+            }
 
             app.UseStaticFiles();
 

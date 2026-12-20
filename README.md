@@ -10,7 +10,7 @@ Best Current Practices, and others. In addition to OAuth, OAuch also supports Op
 
 This repository contains a version of OAuch that runs in single-user mode.
 
-**Build and Run**
+## Build and Run
 
 To build and run the source code in this repository, please follow the following steps:
 
@@ -41,30 +41,72 @@ To build and run the source code in this repository, please follow the following
   not made the changes from step (4), you will need to change this address to https://localhost/.
   You are now ready to use OAuch on your local computer!
 
-**Docker**
+## Docker
 
-The OAuch code can be built into a Docker container. This makes it possible to run OAuch in a reproducible environment without manually installing all dependencies on the host system. To build and run the container, execute these commands:
+Pull the [published OAuch image](https://hub.docker.com/r/pieterphilippaerts/oauch-image) and create a volume for the SQLite database and generated certificate.
 
-    cd src/OAuch
-    docker build -t oauch .
-    docker run --name oauch -p 8443:443 -v ./db:/db oauch:latest
-    
-This starts the OAuch container and makes it available at:
+```sh
+docker pull pieterphilippaerts/oauch-image:latest
+docker volume create oauch-volume
+```
 
-    https://localhost:8443
+Choose one of the following commands. Each example binds the published port to the host's loopback address and keeps your data in `oauch-volume` when you stop the container. If you already store data in a local directory, keep using your existing mount (for example, `-v ./db:/db`) in place of `-v oauch-volume:/db`.
 
-By default, the container generates a self-signed HTTPS certificate (stored in the `/db` volume, so it survives restarts and is renewed automatically before it expires). Your browser will show a certificate warning. To use your own certificate instead, mount it into the container and point to it with the standard Kestrel settings:
+### HTTPS with a self-signed certificate (default)
 
-    # PFX file
-    docker run --name oauch -p 8443:443 -v ./db:/db -v ./certs:/certs \
-      -e Kestrel__Certificates__Default__Path=/certs/cert.pfx \
-      -e Kestrel__Certificates__Default__Password=<password> oauch:latest
+```sh
+docker run --rm --name oauch -p 127.0.0.1:8443:443 -v oauch-volume:/db pieterphilippaerts/oauch-image:latest
+```
 
-    # PEM files
-    docker run --name oauch -p 8443:443 -v ./db:/db -v ./certs:/certs \
-      -e Kestrel__Certificates__Default__Path=/certs/cert.pem \
-      -e Kestrel__Certificates__Default__KeyPath=/certs/key.pem oauch:latest
+Open <https://localhost:8443>. Your browser will warn you about the self-signed certificate. OAuch saves it in `/db/selfsigned-certificate.pfx` and checks at startup whether it needs renewal.
 
-**Online version**
+### HTTPS with your own certificate
+
+Place the files in a local `certs` directory. The examples below mount it read-only and use the same HTTPS port as above. Open the site using a hostname covered by your certificate.
+
+**PFX** — Use a file containing the certificate and private key. For a password-protected file, set `Kestrel__Certificates__Default__Password` in your shell environment before running the command. Docker passes its value through to the container.
+
+```sh
+docker run --rm --name oauch -p 127.0.0.1:8443:443 -v oauch-volume:/db \
+  -v ./certs:/certs:ro \
+  -e Kestrel__Certificates__Default__Path=/certs/cert.pfx \
+  -e Kestrel__Certificates__Default__Password \
+  pieterphilippaerts/oauch-image:latest
+```
+
+**PEM** — Use separate certificate and private key files.
+
+```sh
+docker run --rm --name oauch -p 127.0.0.1:8443:443 -v oauch-volume:/db \
+  -v ./certs:/certs:ro \
+  -e Kestrel__Certificates__Default__Path=/certs/cert.pem \
+  -e Kestrel__Certificates__Default__KeyPath=/certs/key.pem \
+  pieterphilippaerts/oauch-image:latest
+```
+
+### Plain HTTP (opt-in)
+
+Set `OAUCH_HTTP_ONLY=true` to listen only on HTTP port 8080. OAuch skips certificate loading, certificate generation and HTTPS redirection. Omit the variable or set it to `false` to use HTTPS on port 443 again.
+
+```sh
+docker run --rm --name oauch -p 127.0.0.1:8080:8080 -v oauch-volume:/db -e OAUCH_HTTP_ONLY=true pieterphilippaerts/oauch-image:latest
+```
+
+Open <http://localhost:8080>. To use port 80 on the host, change the mapping to `-p 127.0.0.1:80:8080`.
+
+**Keep HTTP private.** OAuch handles OAuth credentials and tokens. Use plain HTTP only on a trusted local machine or behind a reverse proxy that provides HTTPS. If the proxy runs in another container, connect both containers to a private Docker network, omit `-p` and forward requests to `http://oauch:8080`.
+
+The default OAuth callback URI remains `https://oauch.io/Callback`. For a different deployment address, set the callback URI in the site's OAuch settings and register the same URI with the OAuth provider.
+
+### Build the image locally
+
+From the repository root, run the following commands and substitute `oauch:latest` for `pieterphilippaerts/oauch-image:latest` in any example above.
+
+```sh
+cd src/OAuch
+docker build -t oauch:latest .
+```
+
+## Online version
 
 Alternatively, you can try OAuch on <https://oauch.io/>
