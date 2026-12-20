@@ -43,6 +43,12 @@ namespace OAuch.Compliance.Tests.Revocation {
                 return;
             }
 
+            if (provider.SiteSettings.ClientCertificates.Count > 0) {
+                LogInfo("The revocation request would still present a client certificate.");
+                Result.Outcome = TestOutcomes.Skipped;
+                return;
+            }
+
             var result = await provider.GetToken();
             if (result.RefreshToken == null && result.AccessToken == null) {
                 Result.Outcome = TestOutcomes.Failed;
@@ -67,9 +73,12 @@ namespace OAuch.Compliance.Tests.Revocation {
             if (succeeded) {
                 LogInfo("The server accepted the unauthenticated revocation request");
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-            } else {
+            } else if (revoker.Pipeline.FindProcessor<GetServerResponseFromHttpResponse>()?.Error is "invalid_client" or "unauthorized_client") {
                 LogInfo("The server rejected the unauthenticated revocation request");
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
+            } else {
+                LogInfo("No conclusive client authentication response was received.");
+                Result.Outcome = TestOutcomes.Failed;
             }
         }
     }
