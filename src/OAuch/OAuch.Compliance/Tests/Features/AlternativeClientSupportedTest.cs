@@ -78,16 +78,7 @@ namespace OAuch.Compliance.Tests.Features {
 
             LogInfo($"Checking the alternative client with the {provider.FlowType} grant.");
             var result = await provider.GetToken();
-            if (result.AuthorizationResponse?.WasCallbackStalled == true) {
-                LogInfo("The callback stalled before the alternative client could be verified.");
-                Result.Outcome = TestOutcomes.Skipped;
-            } else if (result.TokenResponse is { } response && (int)response.ResponseCode >= 500) {
-                LogInfo($"The token endpoint returned HTTP {(int)response.ResponseCode}. The alternative client could not be verified.");
-                Result.Outcome = TestOutcomes.Skipped;
-            } else if (result.UnexpectedError != null) {
-                LogInfo("The alternative client exchange could not be completed or interpreted.");
-                Result.Outcome = TestOutcomes.Skipped;
-            } else if (!string.IsNullOrWhiteSpace(result.AccessToken)) {
+            if (!string.IsNullOrWhiteSpace(result.AccessToken)) {
                 LogInfo("The alternative client obtained an access token.");
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
             } else {
