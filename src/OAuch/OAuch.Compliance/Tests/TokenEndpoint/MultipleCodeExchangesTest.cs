@@ -24,6 +24,11 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
         public MultipleCodeExchangesTestImplementation(TestRunContext context, MultipleCodeExchangesTestResult result, HasSupportedFlowsTestResult flows) : base(context, result, flows) { }
 
         public async override Task Run() {
+            if (!string.IsNullOrWhiteSpace(Context.SiteSettings.DPoPSigningKey)) {
+                LogInfo("The repeated exchange cannot reproduce the original DPoP binding.");
+                Result.Outcome = TestOutcomes.Skipped;
+                return;
+            }
             var flows = GetDependency<HasSupportedFlowsTestResult>(true);
             if (flows == null) {
                 Result.Outcome = TestOutcomes.Skipped;
@@ -55,7 +60,12 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                 .Then(new GetServerResponseFromHttpResponse())
                 .FinishTokenResponse();
             var success = await pipeline.Run(provider, ValidToken);
-            if (!success || ValidToken.TokenResponse?.AccessToken == null) {
+            if (ValidToken.UnexpectedError != null || ((!success || ValidToken.TokenResponse?.AccessToken == null) && ValidToken.TokenResponse?.Error != "invalid_grant")) {
+                LogInfo("The response did not establish whether the authorization code was rejected.");
+                Result.Outcome = TestOutcomes.Failed;
+                return;
+            }
+            if (ValidToken.TokenResponse?.Error == "invalid_grant") {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                 LogInfo("Token endpoint did not accept authorization code twice.");
             } else {

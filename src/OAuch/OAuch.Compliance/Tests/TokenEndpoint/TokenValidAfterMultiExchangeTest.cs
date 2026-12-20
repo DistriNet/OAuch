@@ -29,6 +29,11 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                 return;
             }
 
+            if (!string.IsNullOrWhiteSpace(Context.SiteSettings.DPoPSigningKey)) {
+                LogInfo("The repeated exchange cannot reproduce the original DPoP binding.");
+                Result.Outcome = TestOutcomes.Skipped;
+                return;
+            }
             var flows = GetDependency<HasSupportedFlowsTestResult>(true);
             if (flows == null) {
                 Result.Outcome = TestOutcomes.Skipped;
@@ -51,6 +56,14 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
             }
 
             // do multi exchange
+            var apiRequest = new ApiRequest(Context);
+            var baseline = await apiRequest.Send(workingAccessToken);
+            if (!baseline.StatusCode.IsOk()) {
+                LogInfo("The access token did not work before the repeated exchange.");
+                Result.Outcome = TestOutcomes.Failed;
+                return;
+            }
+
             var tempResult = new TokenResult { AuthorizationResponse = workingAccessToken.AuthorizationResponse };
             var pipeline = ProviderPipeline.Start()
                 .Then(new GetClaimParameters())
@@ -61,16 +74,22 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                 .Then(new GetServerResponseFromHttpResponse())
                 .FinishTokenResponse();
             var success = await pipeline.Run(provider, tempResult);
-            if (!success || tempResult.TokenResponse?.AccessToken == null) {
+            if (tempResult.UnexpectedError != null || ((!success || tempResult.TokenResponse?.AccessToken == null) && tempResult.TokenResponse?.Error != "invalid_grant")) {
+                LogInfo("The response did not establish whether the authorization code was rejected.");
+                Result.Outcome = TestOutcomes.Failed;
+                return;
+            }
+            if (tempResult.TokenResponse?.Error == "invalid_grant") {
                 // multi exchange was denied; now see if access token is still working
                 LogInfo("Waiting 5 seconds...");
                 await Task.Delay(5000);
-                var apiRequest = new ApiRequest(Context);
                 var apiResponse = await apiRequest.Send(workingAccessToken);
                 if (apiResponse.StatusCode.IsOk())
                     Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-                else
+                else if (apiResponse.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
                     Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
+                else
+                    Result.Outcome = TestOutcomes.Failed;
             } else {
                 Result.Outcome = TestOutcomes.Skipped;
             }
