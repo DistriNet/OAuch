@@ -16,8 +16,11 @@ namespace OAuch.Compliance.Tests.Shared {
                 return;
             }
 
-            if (!Uri.TryCreate(_url, UriKind.Absolute, out _))
+            if (!Uri.TryCreate(_url, UriKind.Absolute, out _)) {
+                LogInfo("The endpoint URL is invalid.");
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
+            }
 
             var report = await Http.GetSecurityReport(_url);
             if (report.ServerCertificate != null) {

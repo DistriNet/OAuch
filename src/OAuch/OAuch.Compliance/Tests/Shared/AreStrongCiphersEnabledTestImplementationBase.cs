@@ -13,7 +13,7 @@ namespace OAuch.Compliance.Tests.Shared {
             _strictCheck = strictCheck;
         }
         public override async Task Run() {
-            if (string.IsNullOrWhiteSpace(_url) || HasFailed<HasSupportedFlowsTestResult>() || HasFailed<TestResult<IsModernTlsSupportedExtraInfo>>() || HasSucceeded<IsDeprecatedTlsSupportedTestResult>()) {
+            if (string.IsNullOrWhiteSpace(_url) || HasFailed<HasSupportedFlowsTestResult>() || HasFailed<TestResult<IsModernTlsSupportedExtraInfo>>()) {
                 Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
