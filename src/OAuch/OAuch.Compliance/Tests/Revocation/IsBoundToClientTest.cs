@@ -47,10 +47,12 @@ namespace OAuch.Compliance.Tests.Revocation {
             }
 
             var result = await provider.GetToken();
-            if (result.RefreshToken == null && result.AccessToken == null) {
-                Result.Outcome = TestOutcomes.Failed;
-                LogInfo("Provider did not return a refresh or access token");
-                return; // should not happen
+            bool useRefreshToken = rt && !string.IsNullOrWhiteSpace(result.RefreshToken);
+            var token = useRefreshToken ? result.RefreshToken : at ? result.AccessToken : null;
+            if (string.IsNullOrWhiteSpace(token)) {
+                LogInfo("The provider did not return a token of a type supported for revocation.");
+                Result.Outcome = TestOutcomes.Skipped;
+                return;
             }
 
             var alternativeSettings = Context.SiteSettings with {
@@ -58,16 +60,7 @@ namespace OAuch.Compliance.Tests.Revocation {
             };
             var revoker = provider.CreateRevocationProvider(alternativeSettings)!;
 
-            bool succeeded;
-            if (rt && result.RefreshToken != null)
-                succeeded = await revoker!.RevokeToken(result.RefreshToken, true);
-            else if (at && result.AccessToken != null)
-                succeeded = await revoker!.RevokeToken(result.AccessToken, false);
-            else {
-                Result.Outcome = TestOutcomes.Failed;
-                return; // weird
-            }
-
+            bool succeeded = await revoker.RevokeToken(token, useRefreshToken);
             if (succeeded) {
                 LogInfo("The server accepted the revocation request with the wrong client id");
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
