@@ -59,11 +59,11 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                 ExtraInfo.Result = RedirectUriMatchedResults.RequestDenied;
             } else if (redirectResultProcessor.WrongRedirect == false) {
-                LogInfo("The authorization server ignored the extra parameter");
+                LogInfo("The authorization server used the registered redirect path");
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                 ExtraInfo.Result = RedirectUriMatchedResults.ParameterIgnored;
             } else {
-                LogInfo("The authorization server included the extra parameter");
+                LogInfo("The authorization server used the modified redirect path");
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                 ExtraInfo.Result = RedirectUriMatchedResults.RequestAllowed;
             }
