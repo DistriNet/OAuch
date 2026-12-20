@@ -29,7 +29,8 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
                 return;
             }
 
-            var provider = flows.CreateProvider(this.Context, (fact, prov) => prov.FlowType == OAuthHelper.CODE_FLOW_TYPE);
+            var queryContext = Context with { SiteSettings = Context.SiteSettings with { ResponseMode = ResponseModes.Query } };
+            var provider = flows.CreateProvider(queryContext, (fact, prov) => prov.FlowType == OAuthHelper.CODE_FLOW_TYPE);
             if (provider == null) {
                 LogInfo("The authorization code flow doesn't work");
                 Result.Outcome = TestOutcomes.Skipped;
@@ -40,7 +41,7 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
             provider.Pipeline.AddBefore<GetServerResponseFromCallback, ICallbackResult?, ServerResponse>(processor);
 
             var result = await provider.GetToken();
-            if (!result.IsValid) {
+            if (!result.IsValid || processor.HasFixedFragment == null) {
                 Result.Outcome = TestOutcomes.Skipped;
                 return; // weird
             }

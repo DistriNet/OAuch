@@ -31,7 +31,8 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
             }
 
             var provider = flows.CreateProvider(this.Context,
-                (f, p) => f.FlowType == OAuthHelper.IDTOKEN_TOKEN_FLOW_TYPE || f.FlowType == OAuthHelper.IDTOKEN_FLOW_TYPE);
+                (f, p) => f.FlowType == OAuthHelper.IDTOKEN_TOKEN_FLOW_TYPE || f.FlowType == OAuthHelper.IDTOKEN_FLOW_TYPE,
+                mustHaveAccessTokens: false, mustHaveIdTokens: true);
             if (provider == null) {
                 LogInfo("Could not find a provider that uses the OpenID implicit flow");
                 Result.Outcome = TestOutcomes.Skipped;
@@ -42,7 +43,9 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
             provider.Pipeline.AddAfter<AddNonce, Dictionary<string, string?>, Dictionary<string, string?>>(processor);
 
             var result = await provider.GetToken();
-            if (result.AccessToken == null) {
+            if (result.UnexpectedError != null || (result.IdentityToken == null && result.AuthorizationResponse?.Error != "invalid_request")) {
+                Result.Outcome = TestOutcomes.Failed;
+            } else if (result.IdentityToken == null) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
             } else {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;

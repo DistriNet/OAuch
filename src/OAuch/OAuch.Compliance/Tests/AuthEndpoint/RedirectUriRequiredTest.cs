@@ -41,11 +41,16 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
             provider.Pipeline.AddAfter<GetAuthParameters, bool, Dictionary<string, string?>>(redirectResultProcessor);
 
             var result = await provider.GetToken();
-            if (result.IsValid && !string.IsNullOrEmpty(result.IdentityToken)) {
-                LogInfo("The server returned a valid token despite the missing redirect uri parameter");
+            var response = result.AuthorizationResponse;
+            if (response == null || response.WasCallbackStalled || response.UnexpectedError != null) {
+                Result.Outcome = TestOutcomes.Failed;
+            } else if (response.Code != null || response.IdentityToken != null || response.AccessToken != null) {
+                LogInfo("The authorization endpoint accepted a request without a redirect URI.");
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-            } else {
+            } else if (response.Error == "invalid_request") {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
+            } else {
+                Result.Outcome = TestOutcomes.Failed;
             }
         }
         public class RemoveRedirectProcessor : Processor<Dictionary<string, string?>, Dictionary<string, string?>> {

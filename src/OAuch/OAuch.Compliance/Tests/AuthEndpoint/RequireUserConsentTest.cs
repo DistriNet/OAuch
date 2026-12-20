@@ -33,9 +33,10 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
                 return;
             }
 
-            var start = DateTime.Now;
+            var timer = new System.Diagnostics.Stopwatch();
+            provider.OnNewTokenRequested += _ => timer.Restart();
             var token = await provider.GetToken();
-            var duration = DateTime.Now.Subtract(start);
+            var duration = timer.Elapsed;
             if (token.AccessToken == null) {
                 Result.Outcome = TestOutcomes.Skipped;
                 LogInfo("The flow is not working");
