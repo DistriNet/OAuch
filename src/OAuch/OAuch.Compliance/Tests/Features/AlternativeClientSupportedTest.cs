@@ -1,18 +1,15 @@
-using OAuch.Protocols.Http;
 using OAuch.Protocols.OAuth2;
-using OAuch.Protocols.OAuth2.BuildingBlocks;
 using OAuch.Shared;
 using OAuch.Shared.Enumerations;
 using OAuch.Shared.Logging;
 using OAuch.Shared.Settings;
 using System;
-using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace OAuch.Compliance.Tests.Features {
     public class AlternativeClientSupportedTest : Test {
         public override string Title => "Can the alternative client obtain an access token";
-        public override string Description => "This test checks whether a distinct alternative client can obtain an access token as a public client or using client_secret_basic or client_secret_post.";
+        public override string Description => "This test checks whether a distinct alternative client can obtain an access token.";
         public override TestResultFormatter ResultFormatter => TestResultFormatter.YesGoodNoBad;
         public override Type ResultType => typeof(AlternativeClientSupportedTestResult);
     }
@@ -72,11 +69,9 @@ namespace OAuch.Compliance.Tests.Features {
                 Log = LogContext.NullLogger
             };
             var flows = GetDependency<HasSupportedFlowsTestResult>(true);
-            // The client credentials grant requires a confidential client (RFC 6749 section 4.4).
-            var provider = flows?.CreateProviderWithStage<CreateTokenRequest, Dictionary<string, string?>, HttpRequest>(
-                alternativeContext, (f, _) => alternative.ClientSecret != null || f.FlowType != OAuthHelper.CLIENT_CREDENTIALS_FLOW_TYPE);
+            var provider = flows?.CreateProvider(alternativeContext);
             if (provider == null) {
-                LogInfo("No working token endpoint grant is applicable to the alternative client.");
+                LogInfo("No working flow that issues access tokens was found.");
                 Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
@@ -87,11 +82,11 @@ namespace OAuch.Compliance.Tests.Features {
                 (int?)result.TokenResponse?.ResponseCode >= 500) {
                 LogInfo("The alternative client exchange could not be completed.");
                 Result.Outcome = TestOutcomes.Failed;
-            } else if (result.TokenResponse is { IsValid: true } response && !string.IsNullOrWhiteSpace(response.AccessToken)) {
-                LogInfo("The token endpoint issued an access token to the alternative client.");
+            } else if (!string.IsNullOrWhiteSpace(result.AccessToken)) {
+                LogInfo("The alternative client obtained an access token.");
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
             } else {
-                LogInfo("The alternative client did not obtain an access token from the token endpoint.");
+                LogInfo("The alternative client did not obtain an access token.");
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
             }
         }
