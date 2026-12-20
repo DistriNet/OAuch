@@ -19,12 +19,15 @@ namespace OAuch.Compliance.Tests.IdTokens {
     }
     public class NoncePresentInTokenTestImplementation : IdTokenInspectionTestImplementationBase {
         public NoncePresentInTokenTestImplementation(TestRunContext context, NoncePresentInTokenTestResult result, OpenIdSupportedTestResult oidc) : base(context, result, oidc) { }
+        protected override bool IsApplicable(ValidToken sample) =>
+            OAuthHelper.IsOpenId(sample.FlowType, Context.SiteSettings.GetClient(sample.FlowType).Scope);
+
         protected override void ProcessToken(string flowType, ValidToken fullTokenResult, JsonWebToken idToken) {
             var tokenNonce = idToken.Claims.Nonce;
             if (tokenNonce == null || tokenNonce != "oauch_openid_nonce") {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                 if (tokenNonce == null)
-                    LogInfo("The identity token did not contains a nonce claim");
+                    LogInfo("The identity token did not contain a nonce claim");
                 else
                     LogInfo("The identity token contains a nonce claim, but it has the wrong value");
             } else {

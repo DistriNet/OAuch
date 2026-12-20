@@ -11,6 +11,7 @@ namespace OAuch.Compliance.Tests.Shared {
         public IdTokenInspectionTestImplementationBase(TestRunContext context, TestResult result, OpenIdSupportedTestResult oidc)
             : base(context, result, oidc) { }
 
+        protected virtual bool IsApplicable(ValidToken sample) => true;
         protected abstract void ProcessToken(string flowType, ValidToken fullTokenResult, JsonWebToken idToken);
         public override Task Run() {
             if (HasFailed<OpenIdSupportedTestResult>()) {
@@ -18,7 +19,7 @@ namespace OAuch.Compliance.Tests.Shared {
                 return Task.CompletedTask;
             }
 
-            var idToken = TokenHelper.GetAllTokenResults(Context).Where(vt => !string.IsNullOrEmpty(vt.IdentityToken)).FirstOrDefault();
+            var idToken = TokenHelper.GetAllTokenResults(Context).FirstOrDefault(vt => !string.IsNullOrEmpty(vt.IdentityToken) && IsApplicable(vt));
             var jwtIdToken = JsonWebToken.CreateFromString(idToken?.IdentityToken, Context.Log);
             if (jwtIdToken == null) {
                 Result.Outcome = TestOutcomes.Skipped;
