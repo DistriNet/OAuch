@@ -43,9 +43,15 @@ Override `Task Run()`. Await asynchronous work or return `Task.CompletedTask` fo
 | `SpecificationFullyImplemented` | The requirement holds, or a feature probe confirmed support. |
 | `SpecificationNotImplemented` | Evidence contradicts the requirement, or the probed feature is absent. |
 | `SpecificationPartiallyImplemented` | A defined intermediate result. Override the result's `ImplementationScore` for this outcome. The base only gives full and negative outcomes 1 and 0. |
-| `Skipped` | Inapplicable or missing a prerequisite. Explain why when useful. |
-| `Failed` | The check itself failed and cannot judge the server. `TestResult.Run` also logs uncaught exceptions and marks them failed. |
+| `Skipped` | The case is inapplicable, a prerequisite is missing, or the available evidence cannot answer the question. Log why. |
+| `Failed` | Reserved for a defect in the test itself or an internal OAuch misconfiguration that prevents the test from running correctly. |
 | `null` | Pending. Leave this only for intentional resume logic with saved state. |
+
+**A stalled callback or anything the server returns must never produce `TestOutcomes.Failed`.** This includes HTTP 4xx and 5xx responses, OAuth errors, malformed payloads and missing response fields. Apply this rule even when an existing case does otherwise.
+
+- Judge the observation against the specific requirement. A rejection can demonstrate correct enforcement. A missing required field can demonstrate noncompliance. If the evidence is inconclusive, log the reason and use `Skipped`.
+- Check the cause of `UnexpectedError` before assigning a verdict. A stalled callback sets both `WasCallbackStalled` and `UnexpectedError`. Neither flag proves an internal defect.
+- `TestResult.Run` converts uncaught exceptions to `Failed`. Validate server-controlled input and handle expected parsing errors where they occur. Let genuine test bugs surface.
 
 Check the title as a question. `TestResultFormatter.YesGoodNoBad` prints YES for full implementation. `YesBadNoGood` prints NO for full implementation, as in `HasFragmentTest`. A custom formatter can express a qualified verdict. Formatting only changes display. A deprecated-feature probe reports presence as full and `Results/SpecificationCompliance.cs` inverts compliance for that list.
 
@@ -55,6 +61,7 @@ Use `LogInfo(message)` for significant decisions, missing prerequisites, observa
 
 - `ComplianceDatabase.AllTests` discovers exported tests automatically. `OAuch/TestRuns/TestRunManager.cs` schedules only the selected documents' `IsSupportedTest`, `Countermeasures`, `DeprecatedFeatures`, `AdditionalTests` and their transitive dependencies. A threat reference alone does not schedule a case.
 - In `AllDocuments` use `Tests["OAuch.Compliance.Tests.Area.NameTest"]` in the applicable `TestRequirementLevel` with the supported `RequirementLevel` and `LocationInDocument`. Use `AdditionalTests` for standalone unscored checks, or rely on constructor dependencies for helpers. Use `IsSupportedTest` for document support. Check `Threats/` when the requirement affects an existing mitigation. Avoid guessing a standard, section or requirement level.
+- For each exchange, check stalled callbacks, HTTP 4xx and 5xx responses and malformed or incomplete responses. Verify that none can reach `Failed` through an explicit assignment or an uncaught exception.
 - Build with `dotnet build src/OAuch/OAuch.sln`. Then check the new ID and intended document in a fresh PowerShell process. Adapt this example.
 
 ```powershell

@@ -11,7 +11,7 @@ Paths here are relative to `src/OAuch`. The available helpers live in `OAuch.Com
 
 ## Request a fresh observation
 
-For an implementation whose constructor forwards `HasSupportedFlowsTestResult flows`, a check that specifically needs an authorization response can start like this inside `async Task Run()`. The namespaces for the stage and result are `OAuch.Protocols.OAuth2.BuildingBlocks` and `OAuch.Protocols.OAuth2`.
+This example requires an authorization response to reach a verdict. Forward `HasSupportedFlowsTestResult flows` to the base constructor and use the following inside `async Task Run()`. The namespaces for the stage and result are `OAuch.Protocols.OAuth2.BuildingBlocks` and `OAuch.Protocols.OAuth2`.
 
 ```csharp
 var flows = GetDependency<HasSupportedFlowsTestResult>(true);
@@ -23,13 +23,21 @@ if (provider == null) {
 }
 
 var token = await provider.GetToken();
-if (token.UnexpectedError != null || token.AuthorizationResponse == null) {
-    LogInfo("Could not inspect an authorization response.");
-    Result.Outcome = TestOutcomes.Failed;
+var response = token.AuthorizationResponse;
+if (response?.WasCallbackStalled == true) {
+    LogInfo("The callback stalled before the authorization response could be inspected.");
+    Result.Outcome = TestOutcomes.Skipped;
     return;
 }
-// Check the relevant response fields and set the verdict here.
+if (response == null) {
+    LogInfo("Could not inspect an authorization response.");
+    Result.Outcome = TestOutcomes.Skipped;
+    return;
+}
+// Evaluate the response, including any OAuth error or malformed fields, against the requirement.
 ```
+
+A [verdict of `Failed`](../SKILL.md#implement-and-explain-the-verdict) requires an internal test defect or misconfiguration. Never assign it for a stalled callback, an HTTP error or any other server response. `TokenResult.UnexpectedError` can reflect a callback or response parsing problem. Inspect the response relevant to the check before deciding whether you have enough evidence. For example, an HTTP 503 cannot establish whether the server rejected an invalid client ID. Log the status and skip that check.
 
 Choose the provider according to the observation. The example uses the default access-token requirement.
 
