@@ -1,4 +1,5 @@
 ﻿using OAuch.Compliance.Tests.Features;
+using OAuch.Compliance.Tests.TokenEndpoint;
 using OAuch.Shared;
 using OAuch.Shared.Enumerations;
 using System;
@@ -19,14 +20,19 @@ namespace OAuch.Compliance.Tests.Concurrency {
         public override float? ImplementationScore => this.Outcome == TestOutcomes.SpecificationPartiallyImplemented ? 0f : base.ImplementationScore;
     }
     public class MultiFastRefreshTestResultImplementation : FastRefreshTestImplementation {
-        public MultiFastRefreshTestResultImplementation(TestRunContext context, MultiFastRefreshTestResult result, HasSupportedFlowsTestResult flows, SingleFastRefreshTestResult singlefast, TestUriSupportedTestResult testUri) : base(context, result, flows, testUri) {
+        public MultiFastRefreshTestResultImplementation(TestRunContext context, MultiFastRefreshTestResult result, HasSupportedFlowsTestResult flows, SingleFastRefreshTestResult singlefast, TestUriSupportedTestResult testUri, RefreshTokenRevokedAfterUseTestResult refreshRevoked) : base(context, result, flows, testUri) {
             AddDependency(singlefast);
+            AddDependency(refreshRevoked);
         }
         public override Task Run() {
             //if (HasFailed<SingleFastRefreshTestResult>()) {
             //    Result.Outcome = TestOutcomes.Skipped;
             //    return Task.CompletedTask;
             //}
+            if (GetDependency<RefreshTokenRevokedAfterUseTestResult>(false)?.Outcome != TestOutcomes.SpecificationFullyImplemented) {
+                Result.Outcome = TestOutcomes.Skipped;
+                return Task.CompletedTask;
+            }
             return base.Run();
         }
         public override IReadOnlyList<ServerInfo>? ResolveAddresses() {

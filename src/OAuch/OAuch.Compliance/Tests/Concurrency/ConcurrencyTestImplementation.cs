@@ -25,12 +25,18 @@ namespace OAuch.Compliance.Tests.Concurrency {
         public abstract IReadOnlyList<ServerInfo>? ResolveAddresses();
 
         protected async Task RunInternal(TokenProvider provider, TokenResult baseToken, PipelineStage<HttpRequest> pipeline) {
+            ExtraInfo = new ConcurrencyInfo();
+            if (provider.SiteSettings.ClientCertificates.Count > 0 || !string.IsNullOrWhiteSpace(provider.SiteSettings.DPoPSigningKey)) {
+                LogInfo("The concurrent request path cannot reproduce the configured client certificate or DPoP proof.");
+                Result.Outcome = TestOutcomes.Skipped;
+                return;
+            }
             var exchangeResponses = await TestConcurrentRequests(provider, baseToken, pipeline);
             if (exchangeResponses == null) {
                 Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
-            var succeededRequests = exchangeResponses.Where(r => (int)r.ResponseCode >= 200 && (int)r.ResponseCode < 300).ToList();
+            var succeededRequests = exchangeResponses.Where(r => r.IsValid && !string.IsNullOrEmpty(r.AccessToken)).ToList();
 
             this.ExtraInfo.SucceededRequestCount = succeededRequests.Count;
             this.ExtraInfo.TotalRequestCount = exchangeResponses.Count();
@@ -39,6 +45,12 @@ namespace OAuch.Compliance.Tests.Concurrency {
 
             LogInfo($"{this.ExtraInfo.SucceededRequestCount} out of {this.ExtraInfo.TotalRequestCount} requests succeeded");
             LogInfo($"Received {this.ExtraInfo.ReturnedAccessTokens?.Count ?? 0} new unique access token(s) and {this.ExtraInfo.ReturnedRefreshTokens?.Count ?? 0} new unique refresh token(s)");
+
+            if (succeededRequests.Count == 0) {
+                LogInfo("No successful token response was available for comparison.");
+                Result.Outcome = TestOutcomes.Failed;
+                return;
+            }
 
             // test the access tokens
             this.ExtraInfo.WorkingAccessTokens = [];
@@ -73,7 +85,7 @@ namespace OAuch.Compliance.Tests.Concurrency {
                 LogInfo($"{this.ExtraInfo.RefreshTokensValidCount} out of {this.ExtraInfo.ReturnedRefreshTokens.Count} refresh tokens worked");
             }
 
-            if (this.ExtraInfo.ReturnedAccessTokens!.Count == 1 && this.ExtraInfo.ReturnedRefreshTokens!.Count <= 1) {
+            if (succeededRequests.Count == 1) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
             } else {
                 Result.Outcome = this.ExtraInfo.AccessTokensValidCount > 1 || this.ExtraInfo.RefreshTokensValidCount > 1 ? TestOutcomes.SpecificationNotImplemented : TestOutcomes.SpecificationPartiallyImplemented;

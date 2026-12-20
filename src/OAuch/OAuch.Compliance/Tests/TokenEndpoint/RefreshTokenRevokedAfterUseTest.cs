@@ -23,6 +23,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
         public RefreshTokenRevokedAfterUseTestImplementation(TestRunContext context, RefreshTokenRevokedAfterUseTestResult result, HasSupportedFlowsTestResult flows) : base(context, result, flows) { }
 
         public async override Task Run() {
+            ((RefreshTokenRevokedAfterUseTestResult)Result).ExtraInfo = null;
             var flows = GetDependency<HasSupportedFlowsTestResult>(true);
             if (flows == null) {
                 Result.Outcome = TestOutcomes.Skipped;
@@ -63,7 +64,10 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
             await Task.Delay(2500);
             // try to refresh the token again with the old refresh token
             refreshedResult = await refreshProvider.RefreshToken(result.RefreshToken);
-            if (refreshedResult.AccessToken == null) {
+            if (refreshedResult.UnexpectedError != null || (refreshedResult.AccessToken == null && refreshedResult.TokenResponse?.Error != "invalid_grant")) {
+                Result.Outcome = TestOutcomes.Failed;
+                LogInfo("The response did not establish whether the refresh token could be reused.");
+            } else if (refreshedResult.AccessToken == null) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                 LogInfo("Refresh tokens cannot be used multiple times");
             } else {
