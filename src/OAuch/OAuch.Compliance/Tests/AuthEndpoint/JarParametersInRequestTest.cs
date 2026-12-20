@@ -31,11 +31,6 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
                 return;
             }
 
-            if (Context.SiteSettings.AlternativeClient == null) {
-                Result.Outcome = TestOutcomes.Skipped; // no alternative client to test with
-                return;
-            }
-
             var flows = GetDependency<HasSupportedFlowsTestResult>(true);
             if (flows == null) {
                 Result.Outcome = TestOutcomes.Skipped;

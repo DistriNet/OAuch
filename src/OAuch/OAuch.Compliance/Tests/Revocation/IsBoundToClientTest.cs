@@ -18,7 +18,7 @@ namespace OAuch.Compliance.Tests.Revocation {
         public override Type ImplementationType => typeof(IsBoundToClientTestImplementation);
     }
     public class IsBoundToClientTestImplementation : TestImplementation {
-        public IsBoundToClientTestImplementation(TestRunContext context, IsBoundToClientTestResult result, HasSupportedFlowsTestResult flows, RFC7009SupportedTestResult revocation, CanAccessTokensBeRevokedTestResult at, CanRefreshTokensBeRevokedTestResult rt) : base(context, result, flows, revocation, at, rt) { }
+        public IsBoundToClientTestImplementation(TestRunContext context, IsBoundToClientTestResult result, HasSupportedFlowsTestResult flows, RFC7009SupportedTestResult revocation, CanAccessTokensBeRevokedTestResult at, CanRefreshTokensBeRevokedTestResult rt, AlternativeClientSupportedTestResult alternative) : base(context, result, flows, revocation, at, rt, alternative) { }
 
         public async override Task Run() {
             bool at = HasSucceeded<CanAccessTokensBeRevokedTestResult>(), rt = HasSucceeded<CanRefreshTokensBeRevokedTestResult>();
@@ -27,9 +27,9 @@ namespace OAuch.Compliance.Tests.Revocation {
                 return;
             }
 
-            if (string.IsNullOrEmpty(Context.SiteSettings.AlternativeClient.ClientId)) {
+            if (HasFailed<AlternativeClientSupportedTestResult>()) {
+                LogInfo("The alternative client has not been verified.");
                 Result.Outcome = TestOutcomes.Skipped;
-                LogInfo("This test requires an alternative client identifier");
                 return;
             }
 

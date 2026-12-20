@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.SignalR;
 using OAuch.Compliance;
 using OAuch.Compliance.Tests;
+using OAuch.Compliance.Tests.Features;
 using OAuch.Database;
 using OAuch.Database.Entities;
 using OAuch.Helpers;
@@ -61,6 +62,7 @@ namespace OAuch.TestRuns {
             var testResults = OAuchJsonConvert.Deserialize<List<TestResult>>(serializedTestRun.TestResultsJson);
             testResults = CreateEmptyResults(documents, testResults); // this adds empty results for tests that were not implemented when the serialized test run was executed
             ClearRetries(testResults, retryIds);
+            EnsureAlternativeClientCheck(testResults);
             this.TestRun = new TestRun {
                 IsCompleted = !testResults.Any(tr => tr.Outcome == null),
                 Context = new TestRunContext(
@@ -74,6 +76,22 @@ namespace OAuch.TestRuns {
             };
 
             _isSaved = true; // this test run is already present in the database
+        }
+
+        private static void EnsureAlternativeClientCheck(List<TestResult> results) {
+            // Saved cases predate this dependency. CreateEmptyResults only expands dependencies for new cases.
+            int first = results.FindIndex(r => r.Outcome == null && r.Dependencies.Contains(typeof(AlternativeClientSupportedTestResult)));
+            if (first < 0)
+                return;
+
+            var check = results.OfType<AlternativeClientSupportedTestResult>().FirstOrDefault();
+            if (check == null) {
+                results.Insert(first, new AlternativeClientSupportedTest().CreateEmptyResult());
+            } else if (check.Outcome == null && results.IndexOf(check) > first) {
+                // A newly scheduled case may already have appended the check after a pending legacy case.
+                results.Remove(check);
+                results.Insert(first, check);
+            }
         }
 
         private static void ClearRetries(List<TestResult> testResults, IEnumerable<string>? retryIds) {

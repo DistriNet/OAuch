@@ -23,7 +23,7 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
         public override Type ImplementationType => typeof(ClientIdsCorrespondTestImplementation);
     }
     public class ClientIdsCorrespondTestImplementation : TestImplementation {
-        public ClientIdsCorrespondTestImplementation(TestRunContext context, ClientIdsCorrespondTestResult result, HasSupportedFlowsTestResult flows, IsJarSupportedTestResult jar) : base(context, result, flows, jar) { }
+        public ClientIdsCorrespondTestImplementation(TestRunContext context, ClientIdsCorrespondTestResult result, HasSupportedFlowsTestResult flows, IsJarSupportedTestResult jar, AlternativeClientSupportedTestResult alternative) : base(context, result, flows, jar, alternative) { }
 
         public async override Task Run() {
             if (HasFailed<IsJarSupportedTestResult>()) { // no JAR support
@@ -31,8 +31,9 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
                 return;
             }
 
-            if (Context.SiteSettings.AlternativeClient == null) {
-                Result.Outcome = TestOutcomes.Skipped; // no alternative client to test with
+            if (HasFailed<AlternativeClientSupportedTestResult>()) {
+                LogInfo("The alternative client has not been verified.");
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
 

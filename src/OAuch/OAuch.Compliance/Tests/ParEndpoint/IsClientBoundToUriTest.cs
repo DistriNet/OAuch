@@ -22,7 +22,7 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
         public override Type ImplementationType => typeof(IsClientBoundToUriTestImplementation);
     }
     public class IsClientBoundToUriTestImplementation : TestImplementation {
-        public IsClientBoundToUriTestImplementation(TestRunContext context, IsClientBoundToUriTestResult result, HasSupportedFlowsTestResult flows, IsParSupportedTestResult par) : base(context, result, flows, par) { }
+        public IsClientBoundToUriTestImplementation(TestRunContext context, IsClientBoundToUriTestResult result, HasSupportedFlowsTestResult flows, IsParSupportedTestResult par, AlternativeClientSupportedTestResult alternative) : base(context, result, flows, par, alternative) { }
 
         public async override Task Run() {
             if (HasFailed<IsParSupportedTestResult>()) { // no PAR support
@@ -30,8 +30,9 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
                 return;
             }
 
-            if (Context.SiteSettings.AlternativeClient == null) {
-                Result.Outcome = TestOutcomes.Skipped; // no alternative client to test with
+            if (HasFailed<AlternativeClientSupportedTestResult>()) {
+                LogInfo("The alternative client has not been verified.");
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
 
@@ -60,7 +61,6 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
         class ChangeClientToAlternative : Processor<Dictionary<string, string?>, Dictionary<string, string?>> {
             public override Task<Dictionary<string, string?>?> Process(Dictionary<string, string?> value, IProvider provider, TokenResult tokenResult) {
                 value["client_id"] = provider.Context.SiteSettings.AlternativeClient.ClientId;
-                value["client_secret"] = provider.Context.SiteSettings.AlternativeClient.ClientSecret;
                 return Task.FromResult(value);
             }
         }

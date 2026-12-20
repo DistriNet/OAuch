@@ -18,12 +18,12 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
         public override Type ImplementationType => typeof(IsRefreshBoundToClientTestImplementation);
     }
     public class IsRefreshBoundToClientTestImplementation : TestImplementation {
-        public IsRefreshBoundToClientTestImplementation(TestRunContext context, IsRefreshBoundToClientTestResult result, HasSupportedFlowsTestResult flows) : base(context, result, flows) { }
+        public IsRefreshBoundToClientTestImplementation(TestRunContext context, IsRefreshBoundToClientTestResult result, HasSupportedFlowsTestResult flows, AlternativeClientSupportedTestResult alternative) : base(context, result, flows, alternative) { }
 
         public async override Task Run() {
-            if (string.IsNullOrWhiteSpace(this.Context.SiteSettings.AlternativeClient.ClientId)) {
+            if (HasFailed<AlternativeClientSupportedTestResult>()) {
+                LogInfo("The alternative client has not been verified.");
                 Result.Outcome = TestOutcomes.Skipped;
-                LogInfo("This test requires that an alternative client id is set up");
                 return;
             }
 
@@ -47,12 +47,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                 return; // should not happen
             }
 
-            var am = Context.SiteSettings.ClientAuthenticationMechanism;
-            if (am == ClientAuthenticationMechanisms.PrivateKeyJwt)
-                am = ClientAuthenticationMechanisms.ClientSecretBasic;
             var postSettings = this.Context.SiteSettings with {
-                ClientAuthenticationMechanism = am,
-                ClientCertificates = [],
                 DefaultClient = Context.SiteSettings.AlternativeClient
             };
             var refreshProvider = provider.CreateRefreshProvider(postSettings);

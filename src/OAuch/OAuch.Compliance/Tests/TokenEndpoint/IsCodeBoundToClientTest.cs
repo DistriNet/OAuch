@@ -22,16 +22,11 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
         public override Type ImplementationType => typeof(IsCodeBoundToClientTestImplementation);
     }
     public class IsCodeBoundToClientTestImplementation : TestImplementation {
-        public IsCodeBoundToClientTestImplementation(TestRunContext context, IsCodeBoundToClientTestResult result, HasSupportedFlowsTestResult flows) : base(context, result, flows) { }
+        public IsCodeBoundToClientTestImplementation(TestRunContext context, IsCodeBoundToClientTestResult result, HasSupportedFlowsTestResult flows, AlternativeClientSupportedTestResult alternative) : base(context, result, flows, alternative) { }
 
         public async override Task Run() {
-            if (string.IsNullOrEmpty(Context.SiteSettings.AlternativeClient.ClientId)) {
-                LogInfo("This test requires that an alternative client id is set up");
-                Result.Outcome = TestOutcomes.Skipped;
-                return;
-            }
-            if (Context.SiteSettings.ClientAuthenticationMechanism == ClientAuthenticationMechanisms.PrivateKeyJwt) {
-                LogInfo("This test requires that a client secret is used");
+            if (HasFailed<AlternativeClientSupportedTestResult>()) {
+                LogInfo("The alternative client has not been verified.");
                 Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
