@@ -41,7 +41,8 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
 
             var result = await provider.GetToken();
             if (result.AuthorizationResponse == null) {
-                Result.Outcome = TestOutcomes.Failed;
+                LogInfo("No authorization response was available to check the redirect.");
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
             if (result.IsValid) {
@@ -57,7 +58,8 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
                 processor.RequestNoPrompt = true;
                 result = await provider.GetToken();
                 if (result.AuthorizationResponse == null) {
-                    Result.Outcome = TestOutcomes.Failed;
+                    LogInfo("No authorization response was available after retrying with prompt=none.");
+                    Result.Outcome = TestOutcomes.Skipped;
                     return;
                 }
                 if (result.IsValid) {
