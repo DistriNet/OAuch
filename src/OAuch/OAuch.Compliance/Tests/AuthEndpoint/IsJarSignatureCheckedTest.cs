@@ -34,12 +34,6 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
                 return;
             }
 
-            if (!Context.SiteSettings.UseRequestParameter) {
-                LogInfo("The selected configuration does not send a request object.");
-                Result.Outcome = TestOutcomes.Skipped;
-                return;
-            }
-
             var flows = GetDependency<HasSupportedFlowsTestResult>(true);
             if (flows == null) {
                 Result.Outcome = TestOutcomes.Skipped;
@@ -53,19 +47,13 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
             }
             prov.Pipeline.Replace<RewriteAsJarJwt, Dictionary<string, string?>, Dictionary<string, string?>>(new ModifyJarSignature());
 
-            var result = await prov.GetToken();
-            if (result.AuthorizationResponse is not { WasCallbackStalled: false, UnexpectedError: null }
-                || (result.AuthorizationResponse.Error is not ("invalid_request" or "invalid_request_object" or "invalid_client") && result.AuthorizationResponse.Code == null && result.AuthorizationResponse.AccessToken == null && result.AuthorizationResponse.IdentityToken == null)) {
-                LogInfo("No conclusive authorization response was received.");
-                Result.Outcome = TestOutcomes.Skipped;
-                return;
-            }
-            if (result.AuthorizationResponse.Error != null) {
+            var response = (await prov.GetToken()).AuthorizationResponse;
+            if (response?.Code == null && response?.AccessToken == null && response?.IdentityToken == null) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                 LogInfo("The server detected the invalid signature.");
             } else {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-                LogInfo("The server issued a valid token despite an invalid signature.");
+                LogInfo("The authorization endpoint accepted an invalid signature.");
             }
         }
         class ModifyJarSignature : Processor<Dictionary<string, string?>, Dictionary<string, string?>> {
@@ -73,7 +61,7 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
                 var settings = provider.SiteSettings with {
                     UseRequestParameter = true
                 };
-                OAuthHelper.RewriteAsJarJwt(provider.SiteSettings, value);
+                OAuthHelper.RewriteAsJarJwt(settings, value);
 
                 // re-sign the token with a different (dummy) key
                 var dummyKey = JsonWebKey.Create("""

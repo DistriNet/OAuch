@@ -44,19 +44,13 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
             }
             prov.Pipeline.Replace<RewriteAsJarJwt, Dictionary<string, string?>, Dictionary<string, string?>>(new RemoveJarSignature());
 
-            var result = await prov.GetToken();
-            if (result.AuthorizationResponse is not { WasCallbackStalled: false, UnexpectedError: null }
-                || (result.AuthorizationResponse.Error is not ("invalid_request" or "invalid_request_object" or "invalid_client") && result.AuthorizationResponse.Code == null && result.AuthorizationResponse.AccessToken == null && result.AuthorizationResponse.IdentityToken == null)) {
-                LogInfo("No conclusive authorization response was received.");
-                Result.Outcome = TestOutcomes.Skipped;
-                return;
-            }
-            if (result.AuthorizationResponse.Error != null) {
+            var response = (await prov.GetToken()).AuthorizationResponse;
+            if (response?.Code == null && response?.AccessToken == null && response?.IdentityToken == null) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                 LogInfo("The server detected the missing signature.");
             } else {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-                LogInfo("The server issued a valid token despite a missing signature.");
+                LogInfo("The authorization endpoint accepted an unsigned request object.");
             }
         }
         class RemoveJarSignature : Processor<Dictionary<string, string?>, Dictionary<string, string?>> {

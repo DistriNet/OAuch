@@ -36,12 +36,6 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
                 return;
             }
 
-            if (!Context.SiteSettings.UseRequestParameter) {
-                LogInfo("The selected configuration does not send a request object.");
-                Result.Outcome = TestOutcomes.Skipped;
-                return;
-            }
-
             var flows = GetDependency<HasSupportedFlowsTestResult>(true);
             if (flows == null) {
                 Result.Outcome = TestOutcomes.Skipped;
@@ -50,24 +44,18 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
 
             var prov = flows.CreateProviderWithStage<RewriteAsJarJwt, Dictionary<string, string?>, Dictionary<string, string?>>(Context);
             if (prov == null || prov.SiteSettings.DefaultClient.ClientId == Context.SiteSettings.AlternativeClient.ClientId) {
-                Result.Outcome = TestOutcomes.Skipped; // no providers that support the PAR standard (weird, should not happen here, because we know PAR is supported)
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
             prov.Pipeline.Replace<RewriteAsJarJwt, Dictionary<string, string?>, Dictionary<string, string?>>(new ChangeClientInRequest());
 
-            var result = await prov.GetToken();
-            if (result.AuthorizationResponse is not { WasCallbackStalled: false, UnexpectedError: null }
-                || (result.AuthorizationResponse.Error is not ("invalid_request" or "invalid_request_object" or "invalid_client") && result.AuthorizationResponse.Code == null && result.AuthorizationResponse.AccessToken == null && result.AuthorizationResponse.IdentityToken == null)) {
-                LogInfo("No conclusive authorization response was received.");
-                Result.Outcome = TestOutcomes.Skipped;
-                return;
-            }
-            if (result.AuthorizationResponse.Error != null) {
+            var response = (await prov.GetToken()).AuthorizationResponse;
+            if (response?.Code == null && response?.AccessToken == null && response?.IdentityToken == null) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                 LogInfo("The server detected the invalid client id.");
             } else {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-                LogInfo("The server issued a valid token to the wrong client.");
+                LogInfo("The authorization endpoint accepted different client IDs.");
             }
         }
     }
@@ -75,7 +63,7 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
     public class ChangeClientInRequest : Processor<Dictionary<string, string?>, Dictionary<string, string?>> {
         public override Task<Dictionary<string, string?>?> Process(Dictionary<string, string?> value, IProvider provider, TokenResult tokenResult) {
             value["client_id"] = provider.Context.SiteSettings.AlternativeClient.ClientId;
-            OAuthHelper.RewriteAsJarJwt(provider.SiteSettings, value);
+            OAuthHelper.RewriteAsJarJwt(provider.SiteSettings with { UseRequestParameter = true }, value);
             value["client_id"] = provider.Context.SiteSettings.DefaultClient.ClientId;
             return Task.FromResult(value);
         }

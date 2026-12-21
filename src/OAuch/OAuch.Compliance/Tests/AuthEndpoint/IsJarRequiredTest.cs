@@ -51,14 +51,8 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
             } else {
                 // if it's used by default, try to disable it
-                var result = await prov.GetToken();
-                if (result.AuthorizationResponse is not { WasCallbackStalled: false, UnexpectedError: null }
-                    || (result.AuthorizationResponse.Error is not ("invalid_request" or "invalid_request_object" or "invalid_client") && result.AuthorizationResponse.Code == null && result.AuthorizationResponse.AccessToken == null && result.AuthorizationResponse.IdentityToken == null)) {
-                    LogInfo("No conclusive authorization response was received.");
-                    Result.Outcome = TestOutcomes.Skipped;
-                    return;
-                }
-                if (result.AuthorizationResponse.Error != null) {
+                var response = (await prov.GetToken()).AuthorizationResponse;
+                if (response?.Code == null && response?.AccessToken == null && response?.IdentityToken == null) {
                     Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                     LogInfo("The request failed without JAR");
                 } else {

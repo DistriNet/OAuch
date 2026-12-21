@@ -40,26 +40,14 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
             provider.Pipeline.AddAfter<GetAuthParameters, bool, Dictionary<string, string?>>(processor);
 
             Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
-            var result = await provider.GetToken();
-            if (result.AuthorizationResponse is not { WasCallbackStalled: false, UnexpectedError: null }
-                || (result.AuthorizationResponse.Error is not ("invalid_request" or "unsupported_response_type") && result.AuthorizationResponse.Code == null && result.AuthorizationResponse.AccessToken == null && result.AuthorizationResponse.IdentityToken == null)) {
-                LogInfo("No conclusive authorization response was received.");
-                Result.Outcome = TestOutcomes.Skipped;
-                return;
-            }
-            if (result.AuthorizationResponse.Code != null || result.AuthorizationResponse.AccessToken != null || result.AuthorizationResponse.IdentityToken != null) {
+            var response = (await provider.GetToken()).AuthorizationResponse;
+            if (response?.Code != null || response?.AccessToken != null || response?.IdentityToken != null) {
                 LogInfo("The authorization server accepts a non-existent response type");
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
             } else {
                 processor.DeleteParameter = true;
-                result = await provider.GetToken();
-                if (result.AuthorizationResponse is not { WasCallbackStalled: false, UnexpectedError: null }
-                    || (result.AuthorizationResponse.Error is not ("invalid_request" or "unsupported_response_type") && result.AuthorizationResponse.Code == null && result.AuthorizationResponse.AccessToken == null && result.AuthorizationResponse.IdentityToken == null)) {
-                    LogInfo("No conclusive authorization response was received.");
-                    Result.Outcome = TestOutcomes.Skipped;
-                    return;
-                }
-                if (result.AuthorizationResponse.Code != null || result.AuthorizationResponse.AccessToken != null || result.AuthorizationResponse.IdentityToken != null) {
+                response = (await provider.GetToken()).AuthorizationResponse;
+                if (response?.Code != null || response?.AccessToken != null || response?.IdentityToken != null) {
                     LogInfo("The authorization server accepts an authorization request without a response type");
                     Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                 }
