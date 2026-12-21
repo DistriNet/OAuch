@@ -52,7 +52,7 @@ namespace OAuch.Compliance.Tests.Tokens {
                 if (expiresIn != null) {
                     LogInfo($"The token has a reported lifetime of {expiresIn.Value} seconds.");
                     if (expiresIn.Value > MaxTimeout) {
-                        LogInfo("The access token lives longer than one hour.");
+                        LogInfo($"The access token lives longer than {MaxTimeout} seconds.");
                         Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                         ExtraInfo.ResumeWhen = null;
                         return;
