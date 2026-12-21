@@ -16,7 +16,8 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{1A76F1CD-3926-4C9E-AD73-4AB83E55A840}"
 	ProjectSection(SolutionItems) = preProject
 		..\..\AGENTS.md = ..\..\AGENTS.md
-		docker.txt = docker.txt
+		..\..\publish_docker.ps1 = ..\..\publish_docker.ps1
+		.dockerignore = .dockerignore
 		Dockerfile = Dockerfile
 	EndProjectSection
 EndProject

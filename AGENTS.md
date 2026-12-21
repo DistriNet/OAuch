@@ -97,7 +97,7 @@ Preserve the following state key names and value types. `Find<T>` returns null f
 ## Docker
 - `src/OAuch/Dockerfile` is the single Dockerfile (local and multi-platform `buildx` builds). It uses the `dotnet/sdk:11.0` and `dotnet/aspnet:11.0` images; keep these in step with the solution's target framework.
 - Build from `src/OAuch`: `docker build -t oauch .`; run with `docker run --name oauch -p 8443:443 -v ./db:/db oauch:latest`.
-- `src/OAuch/docker.txt` holds additional build/run notes (including the multi-platform `buildx` command). The README's Docker section documents the custom-certificate options.
+- Run `./publish_docker.ps1` from the repository root for an interactive local build or multi-platform Docker Hub publish. The README's Docker section documents the script, run commands and custom-certificate options.
 
 ## Repo conventions and gotchas
 - Use English for all code comments, function names, and other code identifiers that are being introduced or renamed.

@@ -98,9 +98,20 @@ Open <http://localhost:8080>. To use port 80 on the host, change the mapping to 
 
 The default OAuth callback URI remains `https://oauch.io/Callback`. For a different deployment address, set the callback URI in the site's OAuch settings and register the same URI with the OAuth provider.
 
-### Build the image locally
+### Build locally or publish to Docker Hub
 
-From the repository root, run the following commands and substitute `oauch:latest` for `pieterphilippaerts/oauch-image:latest` in any example above.
+With Docker running, open PowerShell in the repository root and run
+
+```powershell
+./publish_docker.ps1
+```
+
+- **Build locally** by pressing Enter at each prompt. This builds `oauch:latest` for your local platform. You can choose a different image name and tag. Use the resulting image in place of `pieterphilippaerts/oauch-image:latest` in the run commands above.
+- **Publish to Docker Hub** by typing `publish`. Enter your Docker Hub username, which is required and has no default. The image name defaults to `oauch-image` and the version tag defaults to today's date (`yyyy.MM.dd`). At the password prompt, **press Enter if you're already signed in** to skip `docker login`. Otherwise, enter your password or personal access token. The script creates or reuses the `oauch-builder` Buildx builder and pushes both the version tag and `latest` to `<username>/<image-name>` for `linux/amd64`, `linux/arm64` and `linux/arm/v7`.
+
+You can supply any of `-Mode` (`build` or `publish`), `-ImageName`, `-Tag` and `-DockerHubUsername`. The script prompts for missing or blank values as needed.
+
+To build locally without PowerShell, run these commands from the repository root.
 
 ```sh
 cd src/OAuch

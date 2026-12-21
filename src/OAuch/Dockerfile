@@ -2,11 +2,7 @@
 #  Dockerfile for OAuch. The same file builds for the local platform and for multiple CPU architectures.
 #    => see https://devblogs.microsoft.com/dotnet/improving-multiplatform-container-support/
 #
-#  Build for the local platform:
-#     docker build -t oauch-image .
-#
-#  Build for multiple platforms and push to a repository:
-#     docker buildx build --pull --push -t <username>/oauch-image --platform linux/amd64,linux/arm64,linux/arm .
+#  Run ./publish_docker.ps1 from the repository root to build locally or publish to Docker Hub.
 #
 #  The build stage always runs on the build machine (no emulation). The published output is
 #  platform-independent; only the runtime image below is selected per target platform.
@@ -18,9 +14,9 @@ WORKDIR /OAuch
 # Copy everything
 COPY . ./
 # Restore as distinct layers
-RUN dotnet restore
+RUN dotnet restore OAuch/OAuch.csproj
 # Build and publish a release
-RUN dotnet publish -c Release -o docker-build
+RUN dotnet publish OAuch/OAuch.csproj -c Release --no-restore -o docker-build
 
 # Build runtime image
 FROM mcr.microsoft.com/dotnet/aspnet:11.0

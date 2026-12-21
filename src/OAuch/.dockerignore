@@ -1,0 +1,15 @@
+.vs
+**/bin
+**/obj
+**/*.user
+docker-build
+
+# Local data and certificates are mounted at runtime.
+db
+**/*.db
+**/*.db-*
+**/*.db.org
+**/*.pfx
+**/*.p12
+**/*.pem
+**/*.key
