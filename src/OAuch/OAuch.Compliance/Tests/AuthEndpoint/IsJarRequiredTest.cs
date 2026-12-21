@@ -51,8 +51,8 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
             } else {
                 // if it's used by default, try to disable it
-                var result = await prov.GetToken();
-                if (result.AccessToken == null && result.IdentityToken == null) {
+                var response = (await prov.GetToken()).AuthorizationResponse;
+                if (response?.Code == null && response?.AccessToken == null && response?.IdentityToken == null) {
                     Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                     LogInfo("The request failed without JAR");
                 } else {

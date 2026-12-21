@@ -31,26 +31,21 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
                 return;
             }
 
-            if (Context.SiteSettings.AlternativeClient == null) {
-                Result.Outcome = TestOutcomes.Skipped; // no alternative client to test with
-                return;
-            }
-
             var flows = GetDependency<HasSupportedFlowsTestResult>(true);
             if (flows == null) {
                 Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
 
-            var prov = flows.CreateProviderWithStage<PushAuthorizationRequest, Dictionary<string, string?>, Dictionary<string, string?>>(Context);
+            var prov = flows.CreateProviderWithStage<RewriteAsJarJwt, Dictionary<string, string?>, Dictionary<string, string?>>(Context);
             if (prov == null) {
-                Result.Outcome = TestOutcomes.Skipped; // no providers that support the PAR standard (weird, should not happen here, because we know PAR is supported)
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
             prov.Pipeline.Replace<RewriteAsJarJwt, Dictionary<string, string?>, Dictionary<string, string?>>(new MoveResponseType());
 
-            var result = await prov.GetToken();
-            if (result.AccessToken == null && result.IdentityToken == null) {
+            var response = (await prov.GetToken()).AuthorizationResponse;
+            if (response?.Code == null && response?.AccessToken == null && response?.IdentityToken == null) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                 LogInfo("The server detected the missing response_type from the request object.");
             } else {
@@ -62,7 +57,7 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
             public override Task<Dictionary<string, string?>?> Process(Dictionary<string, string?> value, IProvider provider, TokenResult tokenResult) {
                 var responseType = value["response_type"];
                 value.Remove("response_type");
-                OAuthHelper.RewriteAsJarJwt(provider.SiteSettings, value);
+                OAuthHelper.RewriteAsJarJwt(provider.SiteSettings with { UseRequestParameter = true }, value);
                 value["response_type"] = responseType;
                 return Task.FromResult(value);
             }

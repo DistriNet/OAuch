@@ -47,13 +47,13 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
             }
             prov.Pipeline.Replace<RewriteAsJarJwt, Dictionary<string, string?>, Dictionary<string, string?>>(new ModifyJarSignature());
 
-            var result = await prov.GetToken();
-            if (result.AccessToken == null && result.IdentityToken == null) {
+            var response = (await prov.GetToken()).AuthorizationResponse;
+            if (response?.Code == null && response?.AccessToken == null && response?.IdentityToken == null) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                 LogInfo("The server detected the invalid signature.");
             } else {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-                LogInfo("The server issued a valid token despite an invalid signature.");
+                LogInfo("The authorization endpoint accepted an invalid signature.");
             }
         }
         class ModifyJarSignature : Processor<Dictionary<string, string?>, Dictionary<string, string?>> {
@@ -61,7 +61,7 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
                 var settings = provider.SiteSettings with {
                     UseRequestParameter = true
                 };
-                OAuthHelper.RewriteAsJarJwt(provider.SiteSettings, value);
+                OAuthHelper.RewriteAsJarJwt(settings, value);
 
                 // re-sign the token with a different (dummy) key
                 var dummyKey = JsonWebKey.Create("""

@@ -40,8 +40,8 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
             var processor = new DuplicateParameter();
             provider.Pipeline.AddAfter<BuildAuthorizationUrl, Dictionary<string, string?>, string>(processor);
 
-            var result = await provider.GetToken();
-            if (result.AccessToken == null) {
+            var response = (await provider.GetToken()).AuthorizationResponse;
+            if (response?.Code == null && response?.AccessToken == null && response?.IdentityToken == null) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
             } else {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
