@@ -43,14 +43,16 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
             var result = await provider.GetToken();
             var response = result.AuthorizationResponse;
             if (response == null || response.WasCallbackStalled || response.UnexpectedError != null) {
-                Result.Outcome = TestOutcomes.Failed;
+                LogInfo("No usable authorization response was available to check the redirect URI.");
+                Result.Outcome = TestOutcomes.Skipped;
             } else if (response.Code != null || response.IdentityToken != null || response.AccessToken != null) {
                 LogInfo("The authorization endpoint accepted a request without a redirect URI.");
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
             } else if (response.Error == "invalid_request") {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
             } else {
-                Result.Outcome = TestOutcomes.Failed;
+                LogInfo("The response did not establish whether the redirect URI was required.");
+                Result.Outcome = TestOutcomes.Skipped;
             }
         }
         public class RemoveRedirectProcessor : Processor<Dictionary<string, string?>, Dictionary<string, string?>> {

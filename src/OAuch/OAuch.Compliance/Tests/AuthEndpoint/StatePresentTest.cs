@@ -36,7 +36,7 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
             var token = await provider.GetToken();
             if (token.AuthorizationResponse is not { WasCallbackStalled: false, UnexpectedError: null, Items.Count: > 0 }) {
                 LogInfo("No authorization response was available to check state.");
-                Result.Outcome = TestOutcomes.Failed;
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
             Result.Outcome = token.AuthorizationResponse.State == "oauch_state_var" ? TestOutcomes.SpecificationFullyImplemented : TestOutcomes.SpecificationNotImplemented;

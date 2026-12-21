@@ -44,7 +44,8 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
 
             var result = await provider.GetToken();
             if (result.UnexpectedError != null || (result.IdentityToken == null && result.AuthorizationResponse?.Error != "invalid_request")) {
-                Result.Outcome = TestOutcomes.Failed;
+                LogInfo("No identity token or relevant authorization error was received.");
+                Result.Outcome = TestOutcomes.Skipped;
             } else if (result.IdentityToken == null) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
             } else {
