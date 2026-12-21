@@ -53,11 +53,6 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
             if (processor.Scope == null || !processor.Scope.Contains("offline_access")) {
                 processor.AddOfflineAccess = true;
                 token = await provider.GetToken();
-                if (string.IsNullOrWhiteSpace(token.AccessToken) && token.TokenResponse?.Error != "invalid_scope") {
-                    LogInfo("The request with offline_access did not return an access token.");
-                    Result.Outcome = TestOutcomes.Skipped;
-                    return;
-                }
                 if (token.RefreshToken != null) {
                     LogInfo("The client credentials flow issues refresh tokens");
                     Result.Outcome = TestOutcomes.SpecificationNotImplemented;
