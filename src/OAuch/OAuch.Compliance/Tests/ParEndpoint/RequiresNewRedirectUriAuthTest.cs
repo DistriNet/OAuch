@@ -38,12 +38,9 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
                 return;
             }
 
-            ExtraInfo = new RedirectUriFullyMatchedTestInfo();
             await Execute(Context.SiteSettings, authenticateClient: false);
-            if (ExtraInfo.Result == null) {
-                Result.Outcome = TestOutcomes.Skipped;
+            if (Result.Outcome == TestOutcomes.Skipped)
                 return;
-            }
 
             switch (ExtraInfo.Result) {
                 case RedirectUriMatchedResults.UserNotified:
