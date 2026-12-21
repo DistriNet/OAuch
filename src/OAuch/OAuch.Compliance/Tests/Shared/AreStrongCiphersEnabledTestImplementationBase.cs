@@ -4,6 +4,7 @@ using OAuch.Shared;
 using OAuch.Shared.Enumerations;
 using System;
 using System.Linq;
+using System.Security.Authentication;
 using System.Threading.Tasks;
 
 namespace OAuch.Compliance.Tests.Shared {
@@ -18,51 +19,67 @@ namespace OAuch.Compliance.Tests.Shared {
                 return;
             }
 
-            if (HasSucceeded<IsDeprecatedTlsSupportedTestResult>()) {
-                LogInfo("At least one configured server supports deprecated SSL or TLS versions. These weak protocols may allow downgrade attacks even when TLS 1.2 or TLS 1.3 offers strong cipher suites.");
-                Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-                return;
-            }
-
-            if (HasFailed<TestResult<IsModernTlsSupportedExtraInfo>>()) {
-                Result.Outcome = TestOutcomes.Skipped;
-                return;
-            }
-
             var sniffer = new TlsSniffer();
             var options = new SniffOptions() {
                 SniffProtocols = true,
                 SniffAlgorithms = true
             };
-            var result = await sniffer.Sniff(uri, options);
+            EvaluateCipherSuites(await sniffer.Sniff(uri, options));
+        }
 
-            if (result.AcceptedCipherSuites.Count == 0) {
-                LogInfo("Handshake failure; could not determine supported TLS versions and cipher suites...");
-                Result.Outcome = TestOutcomes.Failed;
-                return;
+        private void EvaluateCipherSuites(SniffResult report) {
+            var suites = report.AcceptedCipherSuites.OrderBy(c => c.Name, StringComparer.Ordinal).ToArray();
+            if (suites.Length == 0) {
+                LogInfo("No cipher suites were detected during the TLS handshake.");
+            } else {
+                LogInfo("Detected cipher suites include " + string.Join(", ", suites.Select(c => c.Name)) + ".");
             }
 
-            Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
-            // only check the TLS v1.2 ciphers; all v1.3 ciphers are OK
-            var oldProtocolCiphers = result.AcceptedCipherSuites.Where(c => !c.IsTls13Cipher).ToList();
-            if (oldProtocolCiphers.Count > 0) {
-                int orgCount = oldProtocolCiphers.Count;
-                oldProtocolCiphers.Remove(CipherSuite.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256);
-                oldProtocolCiphers.Remove(CipherSuite.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384);
-                oldProtocolCiphers.Remove(CipherSuite.TLS_DHE_RSA_WITH_AES_128_GCM_SHA256);
-                oldProtocolCiphers.Remove(CipherSuite.TLS_DHE_RSA_WITH_AES_256_GCM_SHA384);
-                if (orgCount == oldProtocolCiphers.Count) {
-                    LogInfo("The server does not implement any of these four required cipher suites for TLS 1.2: TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, TLS_DHE_RSA_WITH_AES_128_GCM_SHA256, TLS_DHE_RSA_WITH_AES_256_GCM_SHA384");
-                    Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-                }
-                if (oldProtocolCiphers.Count > 0 && _strictCheck) {
-                    LogInfo("The server supports the following disallowed cipher suites for TLS 1.2: " + string.Join(", ", oldProtocolCiphers.Select(c => c.Name)));
-                    Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-                }
+            if (HasFailed<TestResult<IsModernTlsSupportedExtraInfo>>()) {
+                LogInfo("The modern TLS check did not confirm support for TLS 1.2 or TLS 1.3. At least one is required for secure cipher suites.");
+                Result.Outcome = TestOutcomes.SpecificationNotImplemented;
+            } else if (suites.Length == 0) {
+                Result.Outcome = TestOutcomes.Skipped;
+            } else if (report.AcceptedProtocols.Contains(SslProtocols.Tls12)) {
+                Result.Outcome = CheckTls12Suites(suites);
+            } else if (suites.Any(c => c.IsTls13Cipher)) {
+                LogInfo("The detected TLS 1.3 cipher suites meet the requirements.");
+                Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
             } else {
-                LogInfo("Only TLS 1.3 is supported.");
+                LogInfo("No TLS 1.2 or TLS 1.3 cipher suites were detected.");
+                Result.Outcome = TestOutcomes.SpecificationNotImplemented;
+            }
+
+            if (HasSucceeded<IsDeprecatedTlsSupportedTestResult>() ||
+                report.AcceptedProtocols.Any(p => p is SslProtocols.Ssl3 or SslProtocols.Tls or SslProtocols.Tls11)) {
+                LogInfo("At least one configured server supports deprecated SSL or TLS versions. These weak protocols may allow downgrade attacks even when strong cipher suites are available.");
+                Result.Outcome = TestOutcomes.SpecificationNotImplemented;
             }
         }
+
+        private TestOutcomes CheckTls12Suites(CipherSuite[] suites) {
+            bool hasRequiredSuite = suites.Any(RequiredTls12Suites.Contains);
+            if (hasRequiredSuite)
+                LogInfo("The endpoint supports a required TLS 1.2 cipher suite.");
+            else
+                LogInfo("The endpoint supports none of the required TLS 1.2 suites (" + string.Join(", ", RequiredTls12Suites.Select(c => c.Name)) + ").");
+
+            if (_strictCheck) {
+                var disallowed = suites.Where(c => !c.IsTls13Cipher && !RequiredTls12Suites.Contains(c)).ToArray();
+                if (disallowed.Length > 0) {
+                    LogInfo("The endpoint accepts disallowed cipher suites (" + string.Join(", ", disallowed.Select(c => c.Name)) + ").");
+                    return TestOutcomes.SpecificationNotImplemented;
+                }
+            }
+            return hasRequiredSuite ? TestOutcomes.SpecificationFullyImplemented : TestOutcomes.SpecificationNotImplemented;
+        }
+
+        private static readonly CipherSuite[] RequiredTls12Suites = [
+            CipherSuite.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+            CipherSuite.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+            CipherSuite.TLS_DHE_RSA_WITH_AES_128_GCM_SHA256,
+            CipherSuite.TLS_DHE_RSA_WITH_AES_256_GCM_SHA384
+        ];
         private readonly string? _url;
         private readonly bool _strictCheck;
     }
