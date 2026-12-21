@@ -11,7 +11,7 @@ Paths here are relative to `src/OAuch`. The available helpers live in `OAuch.Com
 
 ## Request a fresh observation
 
-This example requires an authorization response to reach a verdict. Forward `HasSupportedFlowsTestResult flows` to the base constructor and use the following inside `async Task Run()`. The namespaces for the stage and result are `OAuch.Protocols.OAuth2.BuildingBlocks` and `OAuch.Protocols.OAuth2`.
+Use the following guards only when the test needs to inspect the contents of an authorization response. For a test of whether a changed request succeeds, use the [comparison rules](../SKILL.md#compare-with-a-working-flow). Forward `HasSupportedFlowsTestResult flows` to the base constructor and use the following inside `async Task Run()`. The namespaces for the stage and result are `OAuch.Protocols.OAuth2.BuildingBlocks` and `OAuch.Protocols.OAuth2`.
 
 ```csharp
 var flows = GetDependency<HasSupportedFlowsTestResult>(true);
@@ -37,7 +37,7 @@ if (response == null) {
 // Evaluate the response, including any OAuth error or malformed fields, against the requirement.
 ```
 
-A [verdict of `Failed`](../SKILL.md#implement-and-explain-the-verdict) requires an internal test defect or misconfiguration. Never assign it for a stalled callback, an HTTP error or any other server response. `TokenResult.UnexpectedError` can reflect a callback or response parsing problem. Inspect the response relevant to the check before deciding whether you have enough evidence. For example, an HTTP 503 cannot establish whether the server rejected an invalid client ID. Log the status and skip that check.
+A [verdict of `Failed`](../SKILL.md#implement-and-explain-the-verdict) requires an internal test defect or misconfiguration. Never assign it for a stalled callback, an HTTP error or any other server response. `TokenResult.UnexpectedError` can reflect a callback or response parsing problem. It does not by itself determine the verdict.
 
 Choose the provider according to the observation. The example uses the default access-token requirement.
 
@@ -53,13 +53,24 @@ The overloads order their booleans differently. Use named arguments. `mustHaveAc
 
 For scoped settings, use nested record copies such as `Context with { SiteSettings = Context.SiteSettings with { ResponseMode = ResponseModes.FormPost } }` and pass the copy to the factory. Copy any nested client or collection you change. Flow overrides may replace default client values. Use the provider's effective settings. For follow-up operations, start from `provider.CreateRefreshProvider()` or the nullable `provider.CreateRevocationProvider()` and check prerequisites.
 
+## Compare code exchanges
+
+Start with a successful exchange that supplies the authorization code and access token. Keep the provider's DPoP configuration. Reuse the same code and inspect the second exchange's own response so the original token cannot be mistaken for a newly issued one.
+
+| Question | How to decide |
+| --- | --- |
+| Can the same code be exchanged twice? (`TokenEndpoint/MultipleCodeExchangesTest.cs`) | A second access token means `SpecificationNotImplemented`. No second token after the retry means `SpecificationFullyImplemented`, even without `invalid_grant`. No API call is needed. |
+| Does the original access token stop working after the rejected retry? (`TokenEndpoint/TokenValidAfterMultiExchangeTest.cs`) | Use the working API prerequisite. After the rejection, call the API with the original token. Success means `SpecificationNotImplemented`. Failure means `SpecificationFullyImplemented` even if the status is neither 401 nor 403. Omit the preliminary API call. |
+
+If the first exchange did not supply the code and token needed for the comparison, log what was missing and skip. If the second exchange issued a token, the first question has an answer but the second question's prerequisite (a rejected retry) is missing.
+
 ## Follow the exchange
 
-- `GetToken()` executes the provider's pipeline and returns a `TokenResult`. Inspect `UnexpectedError`, the appropriate `AuthorizationResponse` or `TokenResponse`, its error/status and the exact field being tested. `IsValid` can be true with both responses absent. Combined token properties can fall back to the authorization response. An absent token alone cannot distinguish a protocol decision from a local failure.
+- `GetToken()` runs the provider's pipeline and returns a `TokenResult`. For access-token issuance, check `result.AccessToken` directly. `IsValid` can be true with both responses absent. Combined token properties can fall back to the authorization response. Inspect `AuthorizationResponse` or `TokenResponse` directly when the source of a field matters.
 - For observations within a flow, first check provider events such as `OnResponseReceived`. For a stage hook, `FindProcessor<T>()` returns the first matching processor or null. `AddBefore<T, TIn, TOut>` consumes and returns `TIn`, `AddAfter` consumes and returns `TOut`, and a replacement must match the original input and output types. Implement `Processor<TIn, TOut>.Process` and return the value the next step expects. `Succeeded = false` stops subsequent stages. A null result by itself does not. Hooks wrap the original processor in `MultiProcessor`, so a later lookup by the old type can miss it. Check that your observation actually ran.
 - Prefer the established pipeline. A manually composed `ProviderPipeline.Start().Then(...)` can omit steps from the configured grant. When splitting phases, compare with the current provider and persist only the state needed to continue.
 - For the configured protected resource, normally require `TestUriSupportedTestResult` and a fresh access token. Use `var request = new ApiRequest(Context)` then `var response = await request.Send(token)`. The helper applies configured method, body, headers, token placeholders, certificates, DPoP handling, nonce retry and the configured failure indicator. Read `ManualAccessTokenInUrl`, `ManualAccessTokenInBody` and `ManualAccessTokenInHeader` **after** request construction. Override `GetRequest` only when necessary and preserve unrelated settings.
-- `response.StatusCode.IsOk()` is a useful success check. `ApiRequest.Send` also returns `HttpResponse.Invalid` (a synthetic 500) for missing configuration or exceptions. Establish a working baseline and distinguish a relevant negative response from transport or setup errors.
+- Use `response.StatusCode.IsOk()` to check whether the API call succeeded. `ApiRequest.Send` can return `HttpResponse.Invalid` (a synthetic 500) for missing configuration or exceptions. Avoid claiming the server sent a specific error when logging the result.
 
 ## Persist information and resume
 

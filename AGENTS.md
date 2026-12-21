@@ -21,6 +21,12 @@
 - Docker switches the database path to `/db/oauch.db` via `src/OAuch/OAuch/appsettings.Docker.json` (selected by `DOTNET_ENVIRONMENT=Docker` in the Dockerfile).
 - Startup calls `db.Database.EnsureCreated()`; this repo currently relies on automatic database creation, not EF migrations.
 
+## OAuch test cases
+
+When writing or reviewing compliance tests, follow the [OAuch test-case skill](.agents/skills/oauch-test-case/SKILL.md#compare-with-a-working-flow). Reuse a working flow, change one thing and attribute the difference in behavior to that change. Trust an access token returned by `GetToken()` without an extra API call. Keep unrelated settings such as DPoP enabled if configured. Require a particular OAuth error or HTTP status only when the test checks that specific detail.
+
+Reserve `TestOutcomes.Failed` for test defects and internal OAuch misconfiguration. A server response or stalled callback must never produce it. A changed request that stops working can answer the test even if the server gives no explanation. Use `Skipped` when a prerequisite is missing or the test cannot make the required observation.
+
 ## Database backward compatibility
 
 **Every change must preserve existing production data.** Existing databases must open in place. Keep sites editable, historical results and logs readable, and pending runs resumable with their original settings. Preserve saved IDs and their meaning on read and on subsequent saves. Never require a reset, reimport or bulk ID rewrite. `EnsureCreated()` does not upgrade existing tables. Any necessary schema evolution needs a tested, non-destructive upgrade path for populated databases.

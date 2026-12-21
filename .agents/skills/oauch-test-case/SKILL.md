@@ -1,6 +1,6 @@
 ---
 name: oauch-test-case
-description: Create or extend an OAuch test case (also called an OAuth test case) in OAuch.Compliance. Use for OAuth or OpenID Connect compliance checks, related Test, TestResult and TestImplementation subclasses, shared test families and document wiring. Excludes .NET unit tests.
+description: Create, modify or review an OAuch test case (also called an OAuth test case) in OAuch.Compliance. Use for OAuth or OpenID Connect compliance checks, verdicts, related Test, TestResult and TestImplementation subclasses, shared test families and document wiring. Excludes .NET unit tests.
 ---
 
 # Build an OAuch test case
@@ -23,6 +23,15 @@ Start with the least expensive observation that answers the question. Use an exi
 | Fresh protocol interaction, API, shared state or delayed execution | [Provider, pipeline and state guide](references/runtime.md) |
 
 Use a thin concrete subclass when an existing family already owns the workflow. For new siblings, keep the common sequence in an abstract base and vary the endpoint, selector, threshold or observation via a base argument or override. Keep each concrete case independently identifiable.
+
+## Compare with a working flow
+
+Use a successful prerequisite such as `HasSupportedFlowsTestResult` as the baseline for the same flow. Repeat the normal operation only if the test needs fresh output, such as the exact code to exchange again.
+
+- Treat an `AccessToken` returned by `GetToken()` as working. Never add an `ApiRequest` just to validate it. Call the protected resource only when its behavior is part of the question.
+- Change only the input or action under test. Keep unrelated settings intact. A configured `DPoPSigningKey` is no reason to skip a code reuse test or disable DPoP.
+- If the normal operation succeeds and the changed operation fails, attribute the difference to the change. A server may return a generic error, a nonstandard status or no OAuth error at all. Require a specific error or status only when the test explicitly checks it.
+- Log the action and what happened. For example, “The first exchange returned an access token. Reusing the same code returned no second token.” See the [code reuse examples](references/runtime.md#compare-code-exchanges) for how the verdict depends on the question.
 
 ## Wire the three types
 
@@ -49,7 +58,7 @@ Override `Task Run()`. Await asynchronous work or return `Task.CompletedTask` fo
 
 **A stalled callback or anything the server returns must never produce `TestOutcomes.Failed`.** This includes HTTP 4xx and 5xx responses, OAuth errors, malformed payloads and missing response fields. Apply this rule even when an existing case does otherwise.
 
-- Judge the observation against the specific requirement. A rejection can demonstrate correct enforcement. A missing required field can demonstrate noncompliance. If the evidence is inconclusive, log the reason and use `Skipped`.
+- A rejection after a single change can demonstrate correct enforcement. Use `Skipped` if the test could not attempt the change, such as when the first exchange yielded no code. Once the changed operation runs, an unexpected error format alone never justifies skipping it.
 - Check the cause of `UnexpectedError` before assigning a verdict. A stalled callback sets both `WasCallbackStalled` and `UnexpectedError`. Neither flag proves an internal defect.
 - `TestResult.Run` converts uncaught exceptions to `Failed`. Validate server-controlled input and handle expected parsing errors where they occur. Let genuine test bugs surface.
 
@@ -61,7 +70,7 @@ Use `LogInfo(message)` for significant decisions, missing prerequisites, observa
 
 - `ComplianceDatabase.AllTests` discovers exported tests automatically. `OAuch/TestRuns/TestRunManager.cs` schedules only the selected documents' `IsSupportedTest`, `Countermeasures`, `DeprecatedFeatures`, `AdditionalTests` and their transitive dependencies. A threat reference alone does not schedule a case.
 - In `AllDocuments` use `Tests["OAuch.Compliance.Tests.Area.NameTest"]` in the applicable `TestRequirementLevel` with the supported `RequirementLevel` and `LocationInDocument`. Use `AdditionalTests` for standalone unscored checks, or rely on constructor dependencies for helpers. Use `IsSupportedTest` for document support. Check `Threats/` when the requirement affects an existing mitigation. Avoid guessing a standard, section or requirement level.
-- For each exchange, check stalled callbacks, HTTP 4xx and 5xx responses and malformed or incomplete responses. Verify that none can reach `Failed` through an explicit assignment or an uncaught exception.
+- For each exchange, check stalled callbacks, HTTP 4xx and 5xx responses and malformed or incomplete responses. Verify that none can reach `Failed` through an explicit assignment or an uncaught exception. For comparisons, check that a generic rejection and a correctly formatted rejection give the same verdict unless the format itself is under test.
 - Build with `dotnet build src/OAuch/OAuch.sln`. Then check the new ID and intended document in a fresh PowerShell process. Adapt this example.
 
 ```powershell
