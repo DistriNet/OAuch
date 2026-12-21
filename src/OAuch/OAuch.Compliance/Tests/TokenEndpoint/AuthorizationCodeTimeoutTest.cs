@@ -39,7 +39,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                 return;
             }
 
-            if (ExtraInfo.AuthorizationCode == null) {
+            if (ExtraInfo.AuthorizationCode == null || ExtraInfo.ResumeWhen == null) {
                 // we don't have an authorization code; let's get it
                 var requestCodePipeline = ProviderPipeline.Start()
                     .Then(new CheckAuthorizationUri())
@@ -63,10 +63,10 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                     return;
                 }
                 ExtraInfo.AuthorizationCode = codeResult.AuthorizationCode;
-                ExtraInfo.ResumeWhen = DateTime.Now.AddMinutes(12);
+                ExtraInfo.ResumeWhen = DateTime.Now.AddMinutes(10);
                 ExtraInfo.CodeVerifier = provider.CodeVerifier;
                 LogInfo($"Authorization code request succeeded. Please resume this test run after {ExtraInfo.ResumeWhen.Value:HH:mm:ss} to complete the test.");
-            } else if (ExtraInfo.ResumeWhen.HasValue && DateTime.Now >= ExtraInfo.ResumeWhen.Value) {
+            } else if (DateTime.Now >= ExtraInfo.ResumeWhen.Value) {
                 // code should have expired
                 provider.CodeVerifier = ExtraInfo.CodeVerifier ?? "";
                 var exchangeCodePipeline = ProviderPipeline.Start()
@@ -81,7 +81,8 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                 var tokenResult = new TokenResult {
                     AuthorizationResponse = ServerResponse.FromAuthorizationCode(ExtraInfo.AuthorizationCode)
                 };
-                var success = await exchangeCodePipeline.Run(provider, tokenResult);
+                await exchangeCodePipeline.Run(provider, tokenResult);
+                ExtraInfo.ResumeWhen = null;
                 if (tokenResult.AccessToken != null) {
                     Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                     LogInfo("The expired authorization code was successfully exchanged.");
