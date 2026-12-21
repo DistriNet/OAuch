@@ -54,10 +54,7 @@ namespace OAuch.Compliance.Tests.ApiEndpoint {
             }
             var request = new ApiRequest(unsafeContext);
             var response = await request.Send(token);
-            if ((int)response.StatusCode >= 500) {
-                LogInfo("The API response did not establish whether HTTPS is required.");
-                Result.Outcome = TestOutcomes.Skipped;
-            } else if (response.StatusCode.IsOk()) { // the call to the API worked
+            if (response.StatusCode.IsOk()) { // the call to the API worked
                 LogInfo("The API endpoint does not enforce HTTPS");
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
             } else {

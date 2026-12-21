@@ -64,15 +64,9 @@ namespace OAuch.Compliance.Tests.Features {
                 ExtraInfo.ManualAccessTokenInBody = request.ManualAccessTokenInBody;
                 ExtraInfo.ManualAccessTokenInHeader = request.ManualAccessTokenInHeader;
 
-                if ((int)response.StatusCode >= 500) {
-                    LogInfo("The API request with an access token was inconclusive.");
-                    Result.Outcome = TestOutcomes.Skipped;
-                } else if (response.StatusCode.IsOk()) { // the call to the API worked; now try the call again without an access token
+                if (response.StatusCode.IsOk()) { // the call to the API worked; now try the call again without an access token
                     response = await request.Send(new TokenResult());
-                    if ((int)response.StatusCode >= 500) {
-                        LogInfo("The API request without an access token was inconclusive.");
-                        Result.Outcome = TestOutcomes.Skipped;
-                    } else if (!response.StatusCode.IsOk()) {
+                    if (!response.StatusCode.IsOk()) {
                         Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                     }
                 }

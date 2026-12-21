@@ -61,11 +61,8 @@ namespace OAuch.Compliance.Tests.Features {
             var response = await request.Send(token);
             if (response.StatusCode.IsOk()) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented; // this is a feature, not a countermeasure
-            } else if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden) {
-                Result.Outcome = TestOutcomes.SpecificationNotImplemented;
             } else {
-                LogInfo("The API response did not establish whether the query token was accepted.");
-                Result.Outcome = TestOutcomes.Skipped;
+                Result.Outcome = TestOutcomes.SpecificationNotImplemented;
             }
         }
         private class InsecureApiRequest : ApiRequest {
