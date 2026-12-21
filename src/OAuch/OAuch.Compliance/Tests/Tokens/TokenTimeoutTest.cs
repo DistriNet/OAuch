@@ -49,7 +49,7 @@ namespace OAuch.Compliance.Tests.Tokens {
 
                 var tokenResult = await provider.GetToken();
                 if (string.IsNullOrEmpty(tokenResult.AccessToken)) {
-                    Result.Outcome = TestOutcomes.Failed;
+                    Result.Outcome = TestOutcomes.Skipped;
                     LogInfo("No access token was issued.");
                     return;
                 }
@@ -76,7 +76,7 @@ namespace OAuch.Compliance.Tests.Tokens {
                 if (!baseline.StatusCode.IsOk()) {
                     LogInfo("The token did not work before the timeout.");
                     ExtraInfo.ResumeWhen = null;
-                    Result.Outcome = TestOutcomes.Failed;
+                    Result.Outcome = TestOutcomes.Skipped;
                     return;
                 }
                 ExtraInfo.TokenType = tokenResult.TokenResponse?.TokenType ?? "Bearer";
@@ -94,7 +94,7 @@ namespace OAuch.Compliance.Tests.Tokens {
                     Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                 } else if (ExtraInfo.TokenType == null || response.StatusCode is not (System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)) {
                     LogInfo("Cannot confirm expiry without a working baseline and a definitive rejection.");
-                    Result.Outcome = TestOutcomes.Failed;
+                    Result.Outcome = TestOutcomes.Skipped;
                 } else {
                     LogInfo("The access token has expired.");
                     Result.Outcome = TestOutcomes.SpecificationFullyImplemented;

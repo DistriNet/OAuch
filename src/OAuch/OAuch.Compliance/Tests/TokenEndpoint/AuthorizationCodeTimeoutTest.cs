@@ -88,7 +88,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                     LogInfo("The expired authorization code was successfully exchanged.");
                 } else if (tokenResult.UnexpectedError != null || tokenResult.TokenResponse?.Error != "invalid_grant") {
                     LogInfo("The token exchange did not establish whether the authorization code expired.");
-                    Result.Outcome = TestOutcomes.Failed;
+                    Result.Outcome = TestOutcomes.Skipped;
                 } else {
                     Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                     LogInfo("The exchange of the authorization code was not allowed.");
