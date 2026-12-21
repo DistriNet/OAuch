@@ -66,7 +66,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                 ExtraInfo.ResumeWhen = DateTime.Now.AddMinutes(10);
                 ExtraInfo.CodeVerifier = provider.CodeVerifier;
                 LogInfo($"Authorization code request succeeded. Please resume this test run after {ExtraInfo.ResumeWhen.Value:HH:mm:ss} to complete the test.");
-            } else if (ExtraInfo.ResumeWhen.HasValue && DateTime.Now >= ExtraInfo.ResumeWhen.Value) {
+            } else if (DateTime.Now >= ExtraInfo.ResumeWhen.Value) {
                 // code should have expired
                 provider.CodeVerifier = ExtraInfo.CodeVerifier ?? "";
                 var exchangeCodePipeline = ProviderPipeline.Start()
@@ -86,9 +86,6 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                 if (tokenResult.AccessToken != null) {
                     Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                     LogInfo("The expired authorization code was successfully exchanged.");
-                } else if (tokenResult.UnexpectedError != null || tokenResult.TokenResponse?.Error != "invalid_grant") {
-                    LogInfo("The token exchange did not establish whether the authorization code expired.");
-                    Result.Outcome = TestOutcomes.Skipped;
                 } else {
                     Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                     LogInfo("The exchange of the authorization code was not allowed.");

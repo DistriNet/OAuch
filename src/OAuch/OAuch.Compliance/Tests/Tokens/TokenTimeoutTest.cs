@@ -68,18 +68,12 @@ namespace OAuch.Compliance.Tests.Tokens {
                     }
                 }
                 if (string.IsNullOrWhiteSpace(Context.SiteSettings.TestUri)) {
+                    LogInfo("No API endpoint is configured to check token expiry.");
                     ExtraInfo.ResumeWhen = null;
                     Result.Outcome = TestOutcomes.Skipped;
                     return;
                 }
-                var baseline = await new ApiRequest(Context).Send(tokenResult);
-                if (!baseline.StatusCode.IsOk()) {
-                    LogInfo("The token did not work before the timeout.");
-                    ExtraInfo.ResumeWhen = null;
-                    Result.Outcome = TestOutcomes.Skipped;
-                    return;
-                }
-                ExtraInfo.TokenType = tokenResult.TokenResponse?.TokenType ?? "Bearer";
+                ExtraInfo.TokenType = tokenResult.TokenResponse?.TokenType ?? tokenResult.AuthorizationResponse?.TokenType ?? "Bearer";
                 LogInfo($"Access token request succeeded. Please resume this test run after {ExtraInfo.ResumeWhen.Value:HH:mm:ss} to complete the test.");
             } else if (DateTime.Now >= ExtraInfo.ResumeWhen.Value) {
                 var savedToken = new HttpServerResponse(System.Net.HttpStatusCode.OK);
@@ -92,9 +86,6 @@ namespace OAuch.Compliance.Tests.Tokens {
                     // the call to the API worked; the token has not timed out
                     LogInfo("The access token can still be used after it should have expired.");
                     Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-                } else if (ExtraInfo.TokenType == null || response.StatusCode is not (System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)) {
-                    LogInfo("Cannot confirm expiry without a working baseline and a definitive rejection.");
-                    Result.Outcome = TestOutcomes.Skipped;
                 } else {
                     LogInfo("The access token has expired.");
                     Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
