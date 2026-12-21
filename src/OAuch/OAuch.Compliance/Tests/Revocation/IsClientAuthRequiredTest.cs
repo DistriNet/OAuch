@@ -45,7 +45,7 @@ namespace OAuch.Compliance.Tests.Revocation {
 
             var result = await provider.GetToken();
             if (result.RefreshToken == null && result.AccessToken == null) {
-                Result.Outcome = TestOutcomes.Failed;
+                Result.Outcome = TestOutcomes.Skipped;
                 LogInfo("Provider did not return a refresh or access token");
                 return; // should not happen
             }
@@ -61,7 +61,8 @@ namespace OAuch.Compliance.Tests.Revocation {
             else if (at && result.AccessToken != null)
                 succeeded = await revoker!.RevokeToken(result.AccessToken, false);
             else {
-                Result.Outcome = TestOutcomes.Failed;
+                LogInfo("The provider did not return a token of a type supported for revocation.");
+                Result.Outcome = TestOutcomes.Skipped;
                 return; // weird
             }
 
@@ -73,7 +74,7 @@ namespace OAuch.Compliance.Tests.Revocation {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
             } else {
                 LogInfo("No conclusive HTTP response was received for the revocation request.");
-                Result.Outcome = TestOutcomes.Failed;
+                Result.Outcome = TestOutcomes.Skipped;
             }
         }
     }

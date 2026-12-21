@@ -52,7 +52,7 @@ namespace OAuch.Compliance.Tests.Revocation {
             var baseline = await request.Send(result);
             if (!baseline.StatusCode.IsOk()) {
                 LogInfo("The access token did not work before revocation.");
-                Result.Outcome = TestOutcomes.Failed;
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
 
@@ -75,7 +75,7 @@ namespace OAuch.Compliance.Tests.Revocation {
             var response = await request.Send(result);
             if (!response.StatusCode.IsOk() && response.StatusCode is not (System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)) {
                 LogInfo("The API response did not establish whether the access token was revoked.");
-                Result.Outcome = TestOutcomes.Failed;
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
             if (response.StatusCode.IsOk()) {

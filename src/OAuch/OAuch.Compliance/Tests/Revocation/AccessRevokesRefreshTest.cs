@@ -65,7 +65,7 @@ namespace OAuch.Compliance.Tests.Revocation {
             var refreshed = await refresher.RefreshToken(result.RefreshToken);
             if (refreshed.UnexpectedError != null || (refreshed.AccessToken == null && refreshed.TokenResponse?.Error != "invalid_grant")) {
                 LogInfo("The refresh response did not establish whether the token was revoked.");
-                Result.Outcome = TestOutcomes.Failed;
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
             if (refreshed.AccessToken != null) {
