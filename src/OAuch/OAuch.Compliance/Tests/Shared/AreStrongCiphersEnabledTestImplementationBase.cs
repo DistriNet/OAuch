@@ -13,12 +13,18 @@ namespace OAuch.Compliance.Tests.Shared {
             _strictCheck = strictCheck;
         }
         public override async Task Run() {
-            if (string.IsNullOrWhiteSpace(_url) || HasFailed<HasSupportedFlowsTestResult>() || HasFailed<TestResult<IsModernTlsSupportedExtraInfo>>()) {
+            if (HasFailed<HasSupportedFlowsTestResult>() || !Uri.TryCreate(_url, UriKind.Absolute, out var uri)) {
                 Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
 
-            if (!Uri.TryCreate(_url, UriKind.Absolute, out var uri)) {
+            if (HasSucceeded<IsDeprecatedTlsSupportedTestResult>()) {
+                LogInfo("At least one configured server supports deprecated SSL or TLS versions. These weak protocols may allow downgrade attacks even when TLS 1.2 or TLS 1.3 offers strong cipher suites.");
+                Result.Outcome = TestOutcomes.SpecificationNotImplemented;
+                return;
+            }
+
+            if (HasFailed<TestResult<IsModernTlsSupportedExtraInfo>>()) {
                 Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
