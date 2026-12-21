@@ -21,12 +21,12 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
         public override Task Run() {
             var flows = GetDependency<HasSupportedFlowsTestResult>(true);
             var rtr = GetDependency<RefreshTokenRevokedAfterUseTestResult>(false);
-            if (rtr == null || flows == null || !flows.HasRefreshTokens) {
+            if (rtr?.ExtraInfo == null || flows == null || !flows.HasRefreshTokens) {
                 Result.Outcome = TestOutcomes.Skipped;
                 return Task.CompletedTask;
             }
 
-            if (rtr.ExtraInfo?.UsesTokenRotation == true) {
+            if (rtr.ExtraInfo.UsesTokenRotation) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                 return Task.CompletedTask;
             }

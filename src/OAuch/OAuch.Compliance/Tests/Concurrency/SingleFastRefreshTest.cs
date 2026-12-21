@@ -26,8 +26,8 @@ namespace OAuch.Compliance.Tests.Concurrency {
         }
         public override Task Run() {
             var dep = GetDependency<RefreshTokenRevokedAfterUseTestResult>(false);
-            if (dep?.Outcome == TestOutcomes.SpecificationNotImplemented) {
-                LogInfo("Server uses token rotation, but allows refresh tokens to be reused anyway...");
+            if (dep?.Outcome != TestOutcomes.SpecificationFullyImplemented) {
+                LogInfo("Single use of refresh tokens has not been established.");
                 Result.Outcome = TestOutcomes.Skipped;
                 return Task.CompletedTask;
             }

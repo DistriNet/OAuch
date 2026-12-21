@@ -24,6 +24,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
         public RefreshTokenRevokedAfterUseTestImplementation(TestRunContext context, RefreshTokenRevokedAfterUseTestResult result, HasSupportedFlowsTestResult flows) : base(context, result, flows) { }
 
         public async override Task Run() {
+            ((RefreshTokenRevokedAfterUseTestResult)Result).ExtraInfo = null;
             var flows = GetDependency<HasSupportedFlowsTestResult>(true);
             if (flows == null) {
                 Result.Outcome = TestOutcomes.Skipped;

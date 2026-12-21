@@ -61,7 +61,6 @@ namespace OAuch.Compliance.Tests.Concurrency {
                 var working = 0;
                 foreach (var at in ExtraInfo.AccessTokens) {
                     if (await TokenTestHelper.TestAccessToken(Context, at)) {
-                        LogInfo("Found working access token: " + at);
                         working++;
                     }
                 }
@@ -72,7 +71,7 @@ namespace OAuch.Compliance.Tests.Concurrency {
             if (ExtraInfo.RefreshTokens != null && ExtraInfo.RefreshTokens.Count > 0) {
                 var provider = flows.CreateProvider(Context, true, false, false, true);
                 if (provider == null) {
-                    Result.Outcome = TestOutcomes.Skipped;
+                    Result.Outcome ??= TestOutcomes.Skipped;
                     LogInfo("Could not find a working flow with refresh tokens");
                     return;
                 }
@@ -81,7 +80,6 @@ namespace OAuch.Compliance.Tests.Concurrency {
                 foreach (var rt in ExtraInfo.RefreshTokens) {
                     var (result, newRefresh) = await TokenTestHelper.TestRefreshToken(rt, provider);
                     if (result) {
-                        LogInfo("Found working refresh token: " + rt);
                         working++;
                     }
                 }
