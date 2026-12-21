@@ -40,6 +40,11 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
             provider.Pipeline.AddAfter<AddScope, Dictionary<string, string?>, Dictionary<string, string?>>(processor);
 
             var result = await provider.GetToken();
+            if (result.AuthorizationResponse == null) {
+                LogInfo("No authorization response was available to check the redirect.");
+                Result.Outcome = TestOutcomes.Skipped;
+                return;
+            }
             if (result.IsValid) {
                 LogInfo("The authorization server accepts invalid scopes");
                 Result.Outcome = TestOutcomes.Skipped;
@@ -52,6 +57,11 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
                 // retry the test, but now with prompt=none
                 processor.RequestNoPrompt = true;
                 result = await provider.GetToken();
+                if (result.AuthorizationResponse == null) {
+                    LogInfo("No authorization response was available after retrying with prompt=none.");
+                    Result.Outcome = TestOutcomes.Skipped;
+                    return;
+                }
                 if (result.IsValid) {
                     LogInfo("The authorization server accepts invalid scopes");
                     Result.Outcome = TestOutcomes.Skipped;

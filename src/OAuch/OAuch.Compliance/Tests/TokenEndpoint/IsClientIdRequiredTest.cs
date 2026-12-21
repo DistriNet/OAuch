@@ -39,7 +39,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                 }
             };
             var provider = flows.CreateProviderWithStage<CreateTokenRequest, Dictionary<string, string?>, HttpRequest>(basicContext,
-                (f, p) => f.HasAuthorizationCodes && !p.Context.SiteSettings.IsConfidentialClient);
+                (f, p) => f.HasAuthorizationCodes && !(Context.SiteSettings with { DefaultClient = p.SiteSettings.DefaultClient }).IsConfidentialClient);
             if (provider == null) { // no non-confidential provider found
                 Result.Outcome = TestOutcomes.Skipped;
                 LogInfo("Could not find a working flow with authorization codes that does not require client authentication");

@@ -46,7 +46,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                 return; // should not happen
             }
 
-            var postSettings = this.Context.SiteSettings with {
+            var postSettings = provider.SiteSettings with {
                 ClientAuthenticationMechanism = ClientAuthenticationMechanisms.ClientSecretPost, // force post authentication
                 ClientCertificates = []
             };
