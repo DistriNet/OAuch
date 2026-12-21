@@ -50,7 +50,7 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
 
             if (ExtraInfo.RequestUri == null || ExtraInfo.ResumeWhen == null) {
                 // request the URI
-                prov.Pipeline.AddAfter<PushAuthorizationRequest, Dictionary<string, string?>, Dictionary<string, string?>>(new StopAfterPar());
+                prov.Pipeline.AddAfter<PushAuthorizationRequest, Dictionary<string, string?>, Dictionary<string, string?>>(new CancelRequest());
 
                 var token = await prov.GetToken();
                 if (token.ParRequestUri == null) {
@@ -76,6 +76,12 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
                     Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                     LogInfo("The request_uri was still valid after the timeout");
                 }
+            }
+        }
+        class CancelRequest : Processor<Dictionary<string, string?>, Dictionary<string, string?>> {
+            public override Task<Dictionary<string, string?>?> Process(Dictionary<string, string?> value, IProvider provider, TokenResult tokenResult) {
+                this.Succeeded = false; // cancel
+                return Task.FromResult<Dictionary<string, string?>?>(value);
             }
         }
         class OverrideRequestUri : Processor<Dictionary<string, string?>, Dictionary<string, string?>> {

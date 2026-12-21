@@ -11,13 +11,6 @@ using System.Text;
 using System.Threading.Tasks;
 
 namespace OAuch.Compliance.Tests.ParEndpoint {
-    internal sealed class StopAfterPar : Processor<Dictionary<string, string?>, Dictionary<string, string?>> {
-        public override Task<Dictionary<string, string?>?> Process(Dictionary<string, string?> value, IProvider provider, TokenResult tokenResult) {
-            Succeeded = false; // The request URI is already available. No browser redirect is needed.
-            return Task.FromResult<Dictionary<string, string?>?>(value);
-        }
-    }
-
     public class IsParAuthenticationRequiredTest : Test {
         public override string Title => "Is PAR authentication required at the authorization endpoint";
         public override string Description => "This test checks whether Pushed Authorization Requests (PAR) are required to authenticate on the authorization endpoint.";
@@ -50,7 +43,7 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
             }
 
             prov.Pipeline.FindProcessor<PushAuthorizationRequest>()!.AuthenticateClient = false;
-            prov.Pipeline.AddAfter<PushAuthorizationRequest, Dictionary<string, string?>, Dictionary<string, string?>>(new StopAfterPar());
+            prov.Pipeline.AddAfter<PushAuthorizationRequest, Dictionary<string, string?>, Dictionary<string, string?>>(new CancelRequest());
             var result = await prov.GetToken();
             if (result.ParRequestUri == null) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
@@ -58,6 +51,12 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
             } else {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                 LogInfo("The PAR endpoint returned a request URI without client authentication.");
+            }
+        }
+        class CancelRequest : Processor<Dictionary<string, string?>, Dictionary<string, string?>> {
+            public override Task<Dictionary<string, string?>?> Process(Dictionary<string, string?> value, IProvider provider, TokenResult tokenResult) {
+                this.Succeeded = false; // cancel
+                return Task.FromResult<Dictionary<string, string?>?>(value);
             }
         }
     }
