@@ -72,7 +72,8 @@ namespace OAuch.Compliance.Tests.ApiEndpoint {
                 var req = base.GetRequest(uri, token);
                 req.Headers.Remove(HttpRequestHeaders.Authorization);
                 req.Headers.Add(HttpRequestHeaders.CacheControl, "no-store");
-                req.Url = req.Url.AddQueryParameter("access_token", token.AccessToken ?? "");
+                if (!ManualAccessTokenInUrl)
+                    req.Url = req.Url.AddQueryParameter("access_token", token.AccessToken ?? "");
                 return req;
             }
         }

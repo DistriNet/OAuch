@@ -47,6 +47,11 @@ namespace OAuch.Compliance.Tests.ApiEndpoint {
                 }
             };
             var token = await provider.GetToken();
+            if (string.IsNullOrEmpty(token.AccessToken)) {
+                LogInfo("No access token was available for the API check.");
+                Result.Outcome = TestOutcomes.Skipped;
+                return;
+            }
             var request = new ApiRequest(unsafeContext);
             var response = await request.Send(token);
             if (response.StatusCode.IsOk()) { // the call to the API worked
