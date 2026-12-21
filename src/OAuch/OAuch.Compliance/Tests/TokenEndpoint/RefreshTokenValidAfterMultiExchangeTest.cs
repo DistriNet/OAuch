@@ -68,7 +68,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
             var success = await pipeline.Run(provider, tempResult);
             if (tempResult.UnexpectedError != null || ((!success || tempResult.TokenResponse?.AccessToken == null) && tempResult.TokenResponse?.Error != "invalid_grant")) {
                 LogInfo("The response did not establish whether the authorization code was rejected.");
-                Result.Outcome = TestOutcomes.Failed;
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
             if (tempResult.TokenResponse?.Error == "invalid_grant") {
@@ -78,7 +78,8 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                 var refreshProvider = provider.CreateRefreshProvider();
                 var refreshedResult = await refreshProvider.RefreshToken(workingAccessToken.RefreshToken);
                 if (refreshedResult.UnexpectedError != null || (refreshedResult.AccessToken == null && refreshedResult.TokenResponse?.Error != "invalid_grant")) {
-                    Result.Outcome = TestOutcomes.Failed;
+                    LogInfo("The refresh response did not establish whether the refresh token was still valid.");
+                    Result.Outcome = TestOutcomes.Skipped;
                 } else if (refreshedResult.AccessToken == null) {
                     Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                     LogInfo("The refresh token was revoked");

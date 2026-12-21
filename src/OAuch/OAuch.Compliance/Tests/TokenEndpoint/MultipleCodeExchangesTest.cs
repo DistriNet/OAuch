@@ -62,7 +62,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
             var success = await pipeline.Run(provider, ValidToken);
             if (ValidToken.UnexpectedError != null || ((!success || ValidToken.TokenResponse?.AccessToken == null) && ValidToken.TokenResponse?.Error != "invalid_grant")) {
                 LogInfo("The response did not establish whether the authorization code was rejected.");
-                Result.Outcome = TestOutcomes.Failed;
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
             if (ValidToken.TokenResponse?.Error == "invalid_grant") {

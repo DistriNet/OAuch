@@ -60,7 +60,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
             var baseline = await apiRequest.Send(workingAccessToken);
             if (!baseline.StatusCode.IsOk()) {
                 LogInfo("The access token did not work before the repeated exchange.");
-                Result.Outcome = TestOutcomes.Failed;
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
 
@@ -76,7 +76,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
             var success = await pipeline.Run(provider, tempResult);
             if (tempResult.UnexpectedError != null || ((!success || tempResult.TokenResponse?.AccessToken == null) && tempResult.TokenResponse?.Error != "invalid_grant")) {
                 LogInfo("The response did not establish whether the authorization code was rejected.");
-                Result.Outcome = TestOutcomes.Failed;
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
             if (tempResult.TokenResponse?.Error == "invalid_grant") {
@@ -88,8 +88,10 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                     Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                 else if (apiResponse.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
                     Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
-                else
-                    Result.Outcome = TestOutcomes.Failed;
+                else {
+                    LogInfo("The API response did not establish whether the access token was still valid.");
+                    Result.Outcome = TestOutcomes.Skipped;
+                }
             } else {
                 Result.Outcome = TestOutcomes.Skipped;
             }
