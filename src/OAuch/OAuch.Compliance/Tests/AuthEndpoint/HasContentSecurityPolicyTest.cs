@@ -25,10 +25,13 @@ namespace OAuch.Compliance.Tests.AuthEndpoint {
             }
 
             var report = await Http.GetSecurityReport(Context.SiteSettings.AuthorizationUri);
-            if (report.HasContentSecurityPolicy) {
+            if (report.HasFrameAncestors == null) {
+                LogInfo("The cached response has no frame-ancestors observation.");
+                Result.Outcome = TestOutcomes.Skipped;
+            } else if (report.HasFrameAncestors.Value) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
             } else {
-                LogInfo("The authorization page does not specify a content security policy either in the HTTP headers or as a HTML meta tag.");
+                LogInfo("The authorization page does not restrict framing with a frame-ancestors response header directive.");
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
             }
         }

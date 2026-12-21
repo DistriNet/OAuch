@@ -17,6 +17,7 @@ namespace OAuch.Protocols.Http {
 
         public bool HasFrameOptions { get; set; }
         public bool HasContentSecurityPolicy { get; set; }
+        public bool? HasFrameAncestors { get; set; }
         public SslProtocols? NegotiatedTlsVersion { get; set; }
         public CertificateReport? ServerCertificate { get; set; }
         public bool IsHttpsUsed { get; set; }
@@ -61,7 +62,9 @@ namespace OAuch.Protocols.Http {
                     // ok, guess it's not a UTF-8 string
                 }
             }
-            return new SecurityReport(response.SecurityReport, hasFrameOptions, hasCsp, cache);
+            return new SecurityReport(response.SecurityReport, hasFrameOptions, hasCsp, cache) {
+                HasFrameAncestors = response.Headers.HasFrameAncestors()
+            };
         }
     }
 }

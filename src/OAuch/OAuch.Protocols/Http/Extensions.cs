@@ -11,6 +11,23 @@ namespace OAuch.Protocols.Http {
         public static bool HasCsp(this WebHeaderCollection headers) {
             return headers.Get("Content-Security-Policy") != null;
         }
+        public static bool HasFrameAncestors(this WebHeaderCollection headers) {
+            var policies = headers.Get("Content-Security-Policy");
+            if (string.IsNullOrWhiteSpace(policies))
+                return false;
+
+            foreach (var policy in policies.Split(',')) {
+                foreach (var directive in policy.Split(';')) {
+                    var parts = directive.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length == 0 || !parts[0].Equals("frame-ancestors", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    if (parts.Length > 1 && Array.IndexOf(parts, "*") < 0)
+                        return true;
+                    break; // Only the first occurrence in this policy applies.
+                }
+            }
+            return false;
+        }
         public static bool HasPragmaNoCache(this WebHeaderCollection headers) {
             return ((headers.Get("Pragma")?.IndexOf("no-cache")) ?? -1) >= 0;
         }
