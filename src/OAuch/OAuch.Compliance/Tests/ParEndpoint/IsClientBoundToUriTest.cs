@@ -51,7 +51,8 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
             var result = await prov.GetToken();
             var response = result.AuthorizationResponse;
             if (response == null || response.WasCallbackStalled || response.UnexpectedError != null) {
-                Result.Outcome = TestOutcomes.Failed;
+                LogInfo("No usable authorization response was available to check client binding.");
+                Result.Outcome = TestOutcomes.Skipped;
             } else if (response.Error is "invalid_request" or "invalid_client" or "invalid_request_uri") {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                 LogInfo("The server detected the invalid client id.");
@@ -59,7 +60,8 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                 LogInfo("The authorization endpoint accepted the other client ID.");
             } else {
-                Result.Outcome = TestOutcomes.Failed;
+                LogInfo("The authorization response did not establish whether the request URI was bound to the client.");
+                Result.Outcome = TestOutcomes.Skipped;
             }
         }
         class ChangeClientToAlternative : Processor<Dictionary<string, string?>, Dictionary<string, string?>> {

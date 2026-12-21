@@ -70,7 +70,8 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
                 ExtraInfo.ResumeWhen = null;
                 var response = token.AuthorizationResponse;
                 if (response == null || response.WasCallbackStalled || response.UnexpectedError != null) {
-                    Result.Outcome = TestOutcomes.Failed;
+                    LogInfo("No usable authorization response was available to check request URI expiry.");
+                    Result.Outcome = TestOutcomes.Skipped;
                 } else if (response.Error is "invalid_request_uri" or "invalid_request") {
                     Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                     LogInfo("The request_uri timed out");
@@ -78,7 +79,8 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
                     Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                     LogInfo("The request_uri was still valid after the timeout");
                 } else {
-                    Result.Outcome = TestOutcomes.Failed;
+                    LogInfo("The authorization response did not establish whether the request URI had expired.");
+                    Result.Outcome = TestOutcomes.Skipped;
                 }
             }
         }

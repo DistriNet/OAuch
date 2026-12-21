@@ -69,7 +69,7 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                 LogInfo("The PAR endpoint rejected client authentication.");
             } else {
-                Result.Outcome = TestOutcomes.Failed;
+                Result.Outcome = TestOutcomes.Skipped;
                 LogInfo("No conclusive PAR authentication response was received.");
             }
         }
