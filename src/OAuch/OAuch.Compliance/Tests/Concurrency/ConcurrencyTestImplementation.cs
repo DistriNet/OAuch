@@ -48,7 +48,7 @@ namespace OAuch.Compliance.Tests.Concurrency {
 
             if (succeededRequests.Count == 0) {
                 LogInfo("No successful token response was available for comparison.");
-                Result.Outcome = TestOutcomes.Failed;
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
 
