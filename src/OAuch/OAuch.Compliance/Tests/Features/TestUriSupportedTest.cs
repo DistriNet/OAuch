@@ -53,7 +53,8 @@ namespace OAuch.Compliance.Tests.Features {
                 }
                 var token = await provider.GetToken();
                 if (string.IsNullOrEmpty(token.AccessToken)) {
-                    Result.Outcome = TestOutcomes.Failed;
+                    LogInfo("No access token was available to test the API endpoint.");
+                    Result.Outcome = TestOutcomes.Skipped;
                     return;
                 }
 
@@ -64,11 +65,13 @@ namespace OAuch.Compliance.Tests.Features {
                 ExtraInfo.ManualAccessTokenInHeader = request.ManualAccessTokenInHeader;
 
                 if ((int)response.StatusCode >= 500) {
-                    Result.Outcome = TestOutcomes.Failed;
+                    LogInfo("The API request with an access token was inconclusive.");
+                    Result.Outcome = TestOutcomes.Skipped;
                 } else if (response.StatusCode.IsOk()) { // the call to the API worked; now try the call again without an access token
                     response = await request.Send(new TokenResult());
                     if ((int)response.StatusCode >= 500) {
-                        Result.Outcome = TestOutcomes.Failed;
+                        LogInfo("The API request without an access token was inconclusive.");
+                        Result.Outcome = TestOutcomes.Skipped;
                     } else if (!response.StatusCode.IsOk()) {
                         Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                     }

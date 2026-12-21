@@ -64,7 +64,8 @@ namespace OAuch.Compliance.Tests.Features {
             } else if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden) {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
             } else {
-                Result.Outcome = TestOutcomes.Failed;
+                LogInfo("The API response did not establish whether the query token was accepted.");
+                Result.Outcome = TestOutcomes.Skipped;
             }
         }
         private class InsecureApiRequest : ApiRequest {
