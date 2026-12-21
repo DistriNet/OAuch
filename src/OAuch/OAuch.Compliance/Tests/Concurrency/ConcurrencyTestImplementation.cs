@@ -26,11 +26,6 @@ namespace OAuch.Compliance.Tests.Concurrency {
 
         protected async Task RunInternal(TokenProvider provider, TokenResult baseToken, PipelineStage<HttpRequest> pipeline) {
             ExtraInfo = new ConcurrencyInfo();
-            if (provider.SiteSettings.ClientCertificates.Count > 0 || !string.IsNullOrWhiteSpace(provider.SiteSettings.DPoPSigningKey)) {
-                LogInfo("The concurrent request path cannot reproduce the configured client certificate or DPoP proof.");
-                Result.Outcome = TestOutcomes.Skipped;
-                return;
-            }
             var exchangeResponses = await TestConcurrentRequests(provider, baseToken, pipeline);
             if (exchangeResponses == null) {
                 Result.Outcome = TestOutcomes.Skipped;

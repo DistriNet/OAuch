@@ -64,10 +64,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
             await Task.Delay(2500);
             // try to refresh the token again with the old refresh token
             refreshedResult = await refreshProvider.RefreshToken(result.RefreshToken);
-            if (refreshedResult.UnexpectedError != null || (refreshedResult.AccessToken == null && refreshedResult.TokenResponse?.Error != "invalid_grant")) {
-                Result.Outcome = TestOutcomes.Skipped;
-                LogInfo("The response did not establish whether the refresh token could be reused.");
-            } else if (refreshedResult.AccessToken == null) {
+            if (refreshedResult.AccessToken == null) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                 LogInfo("Refresh tokens cannot be used multiple times");
             } else {

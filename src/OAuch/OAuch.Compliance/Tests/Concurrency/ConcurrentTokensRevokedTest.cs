@@ -56,11 +56,7 @@ namespace OAuch.Compliance.Tests.Concurrency {
                 return;
             }
 
-            // The saved token strings do not preserve proof binding information.
-            if (!string.IsNullOrWhiteSpace(Context.SiteSettings.DPoPSigningKey)) {
-                Result.Outcome = TestOutcomes.Skipped;
-                return;
-            }
+            // the test has been resumed; the user access should have been revoked by now
             if (ExtraInfo.AccessTokens != null && ExtraInfo.AccessTokens.Count > 0) {
                 var working = 0;
                 foreach (var at in ExtraInfo.AccessTokens) {
