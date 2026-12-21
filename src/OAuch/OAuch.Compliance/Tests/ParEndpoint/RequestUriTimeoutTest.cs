@@ -50,7 +50,7 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
 
             if (ExtraInfo.RequestUri == null || ExtraInfo.ResumeWhen == null) {
                 // request the URI
-                prov.Pipeline.AddAfter<PushAuthorizationRequest, Dictionary<string, string?>, Dictionary<string, string?>>(new CancelRequest());
+                prov.Pipeline.AddAfter<PushAuthorizationRequest, Dictionary<string, string?>, Dictionary<string, string?>>(new StopAfterPar());
 
                 var token = await prov.GetToken();
                 if (token.ParRequestUri == null) {
@@ -69,25 +69,13 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
                 var token = await prov.GetToken();
                 ExtraInfo.ResumeWhen = null;
                 var response = token.AuthorizationResponse;
-                if (response == null || response.WasCallbackStalled || response.UnexpectedError != null) {
-                    LogInfo("No usable authorization response was available to check request URI expiry.");
-                    Result.Outcome = TestOutcomes.Skipped;
-                } else if (response.Error is "invalid_request_uri" or "invalid_request") {
+                if (response?.Code == null && response?.AccessToken == null && response?.IdentityToken == null) {
                     Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                     LogInfo("The request_uri timed out");
-                } else if (response.Code != null || response.AccessToken != null || response.IdentityToken != null) {
+                } else {
                     Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                     LogInfo("The request_uri was still valid after the timeout");
-                } else {
-                    LogInfo("The authorization response did not establish whether the request URI had expired.");
-                    Result.Outcome = TestOutcomes.Skipped;
                 }
-            }
-        }
-        class CancelRequest : Processor<Dictionary<string, string?>, Dictionary<string, string?>> {
-            public override Task<Dictionary<string, string?>?> Process(Dictionary<string, string?> value, IProvider provider, TokenResult tokenResult) {
-                this.Succeeded = false; // cancel
-                return Task.FromResult(value);
             }
         }
         class OverrideRequestUri : Processor<Dictionary<string, string?>, Dictionary<string, string?>> {

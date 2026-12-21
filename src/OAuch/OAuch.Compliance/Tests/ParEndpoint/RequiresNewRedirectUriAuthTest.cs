@@ -33,30 +33,32 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
                 return;
             }
 
-            if (GetDependency<IsParAuthenticationRequiredTestResult>(false)?.Outcome != TestOutcomes.SpecificationNotImplemented) {
-                Result.Outcome = TestOutcomes.Skipped;
-                return;
-            }
-
             if (!Context.SiteSettings.IsConfidentialClient) {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented; // AcceptsNewRedirectUriTest succeeded without client authentication
                 return;
             }
 
-            // remove authentication
-            var settings = Context.SiteSettings with {
-                DefaultClient = Context.SiteSettings.DefaultClient with {
-                    ClientSecret = null
-                },
-                ClientAuthenticationMechanism = ClientAuthenticationMechanisms.ClientSecretBasic
-            };
             ExtraInfo = new RedirectUriFullyMatchedTestInfo();
-            await Execute(settings);
-            Result.Outcome = ExtraInfo.WrongRedirect switch {
-                true => TestOutcomes.SpecificationNotImplemented,
-                false => TestOutcomes.SpecificationFullyImplemented,
-                null => TestOutcomes.Skipped
-            };
+            await Execute(Context.SiteSettings, authenticateClient: false);
+            if (ExtraInfo.Result == null) {
+                Result.Outcome = TestOutcomes.Skipped;
+                return;
+            }
+
+            switch (ExtraInfo.Result) {
+                case RedirectUriMatchedResults.UserNotified:
+                    Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
+                    break;
+                case RedirectUriMatchedResults.RequestDenied:
+                    Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
+                    break;
+                case RedirectUriMatchedResults.ParameterIgnored:
+                    Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
+                    break;
+                case RedirectUriMatchedResults.RequestAllowed:
+                    Result.Outcome = TestOutcomes.SpecificationNotImplemented;
+                    break;
+            }
         }
     }
 }

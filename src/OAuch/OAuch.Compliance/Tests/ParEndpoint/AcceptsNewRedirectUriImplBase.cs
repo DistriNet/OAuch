@@ -18,7 +18,7 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
     public abstract class AcceptsNewRedirectUriImplBase : TestImplementation<RedirectUriFullyMatchedTestInfo> {
         public AcceptsNewRedirectUriImplBase(TestRunContext context, TestResult<RedirectUriFullyMatchedTestInfo> result, params TestResult[] dependencies) : base(context, result, dependencies) {}
 
-        public async Task Execute(SiteSettings settings) {
+        public async Task Execute(SiteSettings settings, bool authenticateClient = true) {
             if (HasFailed<IsParSupportedTestResult>()) {
                 Result.Outcome = TestOutcomes.Skipped; // no PAR support
                 return;
@@ -46,6 +46,9 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
                 Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
+
+            if (!authenticateClient)
+                provider.Pipeline.FindProcessor<PushAuthorizationRequest>()!.AuthenticateClient = false;
 
             var redirectResultProcessor = new RedirectPathResultProcessor(this.Context.SiteSettings.CallbackUri);
             provider.Pipeline.AddAfter<SendAuthorizationRedirect, string, ICallbackResult?>(redirectResultProcessor);

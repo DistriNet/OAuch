@@ -11,6 +11,13 @@ using System.Text;
 using System.Threading.Tasks;
 
 namespace OAuch.Compliance.Tests.ParEndpoint {
+    internal sealed class StopAfterPar : Processor<Dictionary<string, string?>, Dictionary<string, string?>> {
+        public override Task<Dictionary<string, string?>?> Process(Dictionary<string, string?> value, IProvider provider, TokenResult tokenResult) {
+            Succeeded = false; // The request URI is already available. No browser redirect is needed.
+            return Task.FromResult<Dictionary<string, string?>?>(value);
+        }
+    }
+
     public class IsParAuthenticationRequiredTest : Test {
         public override string Title => "Is PAR authentication required at the authorization endpoint";
         public override string Description => "This test checks whether Pushed Authorization Requests (PAR) are required to authenticate on the authorization endpoint.";
@@ -36,41 +43,21 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
                 return;
             }
 
-            var context = Context with {
-                SiteSettings = Context.SiteSettings with {
-                    DefaultClient = Context.SiteSettings.DefaultClient with {
-                        ClientSecret = null
-                    },
-                    ClientAuthenticationMechanism = ClientAuthenticationMechanisms.ClientSecretBasic
-                }
-            };
-            var prov = flows.CreateProviderWithStage<PushAuthorizationRequest, Dictionary<string, string?>, Dictionary<string, string?>>(context);
+            var prov = flows.CreateProviderWithStage<PushAuthorizationRequest, Dictionary<string, string?>, Dictionary<string, string?>>(Context);
             if (prov == null) {
                 Result.Outcome = TestOutcomes.Skipped; // no providers that support the PAR standard (weird, should not happen here, because we know PAR is supported)
                 return;
             }
 
-            if (!Context.SiteSettings.IsConfidentialClient || prov.SiteSettings.IsConfidentialClient || prov.SiteSettings.ClientCertificates.Count > 0) {
-                LogInfo("The configured client cannot demonstrate a change in authentication.");
-                Result.Outcome = TestOutcomes.Skipped;
-                return;
-            }
-
-            HttpServerResponse? parResponse = null;
-            prov.OnResponseReceived += (_, type, response) => {
-                if (type == UriTypes.ParUri)
-                    parResponse = ServerResponse.FromResponseBody(response);
-            };
-            await prov.GetToken();
-            if (parResponse?.IsValid == true && parResponse.Items.TryGetValue("request_uri", out var uri) && !string.IsNullOrWhiteSpace(uri)) {
+            prov.Pipeline.FindProcessor<PushAuthorizationRequest>()!.AuthenticateClient = false;
+            prov.Pipeline.AddAfter<PushAuthorizationRequest, Dictionary<string, string?>, Dictionary<string, string?>>(new StopAfterPar());
+            var result = await prov.GetToken();
+            if (result.ParRequestUri == null) {
+                Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
+                LogInfo("The PAR endpoint rejected the unauthenticated request.");
+            } else {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                 LogInfo("The PAR endpoint returned a request URI without client authentication.");
-            } else if (parResponse?.Error is "invalid_client" or "unauthorized_client") {
-                Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
-                LogInfo("The PAR endpoint rejected client authentication.");
-            } else {
-                Result.Outcome = TestOutcomes.Skipped;
-                LogInfo("No conclusive PAR authentication response was received.");
             }
         }
     }

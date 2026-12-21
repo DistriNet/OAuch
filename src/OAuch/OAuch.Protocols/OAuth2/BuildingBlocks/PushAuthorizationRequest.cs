@@ -17,6 +17,8 @@ namespace OAuch.Protocols.OAuth2.BuildingBlocks {
     /// Pushes authorization parameters to the PAR endpoint and replaces them with the resulting <c>request_uri</c> reference.
     /// </summary>
     public class PushAuthorizationRequest : Processor<Dictionary<string, string?>, Dictionary<string, string?>> {
+        public bool AuthenticateClient { get; set; } = true;
+
         public async override Task<Dictionary<string, string?>?> Process(Dictionary<string, string?> value, IProvider provider, TokenResult tokenResult) {
             var settings = provider.SiteSettings;
             var parUri = settings.ParUri;
@@ -29,9 +31,11 @@ namespace OAuch.Protocols.OAuth2.BuildingBlocks {
             var request = HttpRequest.CreatePost(parUri);
             request.Headers[HttpRequestHeaders.UserAgent] = "OAuch";
             request.Headers[HttpRequestHeaders.ContentType] = "application/x-www-form-urlencoded";
-            if (parUri.IsSecure())
-                request.ClientCertificates = settings.ClientCertificates;
-            OAuthHelper.AddClientAuthentication(settings, request.Headers, value);
+            if (AuthenticateClient) {
+                if (parUri.IsSecure())
+                    request.ClientCertificates = settings.ClientCertificates;
+                OAuthHelper.AddClientAuthentication(settings, request.Headers, value);
+            }
 
             if (value.ContainsKey("request_uri"))
                 value.Remove("request_uri"); // this is explicitly forbidden in the RFC9126
