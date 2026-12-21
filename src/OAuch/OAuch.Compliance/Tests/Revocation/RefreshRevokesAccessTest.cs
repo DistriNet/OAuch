@@ -48,14 +48,6 @@ namespace OAuch.Compliance.Tests.Revocation {
                 return; // should not happen
             }
 
-            var request = new ApiRequest(Context);
-            var baseline = await request.Send(result);
-            if (!baseline.StatusCode.IsOk()) {
-                LogInfo("The access token did not work before revocation.");
-                Result.Outcome = TestOutcomes.Skipped;
-                return;
-            }
-
             LogInfo("Revoking the refresh token...");
             var revoker = provider.CreateRevocationProvider();
             var succeeded = await revoker!.RevokeToken(result.RefreshToken, true);
@@ -70,12 +62,8 @@ namespace OAuch.Compliance.Tests.Revocation {
             LogInfo("Waiting 5 seconds...");
             await Task.Delay(5000);
 
+            var request = new ApiRequest(Context);
             var response = await request.Send(result);
-            if (!response.StatusCode.IsOk() && response.StatusCode is not (System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)) {
-                LogInfo("The API response did not establish whether the access token was revoked.");
-                Result.Outcome = TestOutcomes.Skipped;
-                return;
-            }
             if (response.StatusCode.IsOk()) {
                 LogInfo("The server did not revoke the access token");
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;

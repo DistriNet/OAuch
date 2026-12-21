@@ -73,7 +73,7 @@ namespace OAuch.Compliance.Tests.Revocation {
                 LogInfo($"The unauthenticated revocation request returned HTTP {(int)status}.");
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
             } else {
-                LogInfo("No conclusive HTTP response was received for the revocation request.");
+                LogInfo("The revocation request returned no HTTP error status.");
                 Result.Outcome = TestOutcomes.Skipped;
             }
         }
