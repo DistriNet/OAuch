@@ -18,11 +18,11 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
         public IsPasswordFlowDisabledTestImplementation(TestRunContext context, IsPasswordFlowDisabledTestResult result, PasswordFlowSupportedTestResult pw)
             : base(context, result, pw) { }
         public override Task Run() {
-            var pw = GetDependency<PasswordFlowSupportedTestResult>(true);
-            if (pw == null)
-                Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
-            else
-                Result.Outcome = TestOutcomes.SpecificationNotImplemented;
+            Result.Outcome = GetDependency<PasswordFlowSupportedTestResult>(false)?.Outcome switch {
+                TestOutcomes.SpecificationNotImplemented => TestOutcomes.SpecificationFullyImplemented,
+                TestOutcomes.SpecificationFullyImplemented or TestOutcomes.SpecificationPartiallyImplemented => TestOutcomes.SpecificationNotImplemented,
+                _ => TestOutcomes.Skipped
+            };
             return Task.CompletedTask;
         }
     }
