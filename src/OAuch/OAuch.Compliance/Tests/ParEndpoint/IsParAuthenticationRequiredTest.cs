@@ -36,27 +36,27 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
                 return;
             }
 
-            var context = Context with {
-                SiteSettings = Context.SiteSettings with {
-                    DefaultClient = Context.SiteSettings.DefaultClient with {
-                        ClientSecret = null
-                    },
-                    ClientAuthenticationMechanism = ClientAuthenticationMechanisms.ClientSecretBasic
-                }
-            };
-            var prov = flows.CreateProviderWithStage<PushAuthorizationRequest, Dictionary<string, string?>, Dictionary<string, string?>>(context);
+            var prov = flows.CreateProviderWithStage<PushAuthorizationRequest, Dictionary<string, string?>, Dictionary<string, string?>>(Context);
             if (prov == null) {
                 Result.Outcome = TestOutcomes.Skipped; // no providers that support the PAR standard (weird, should not happen here, because we know PAR is supported)
                 return;
             }
 
+            prov.Pipeline.FindProcessor<PushAuthorizationRequest>()!.AuthenticateClient = false;
+            prov.Pipeline.AddAfter<PushAuthorizationRequest, Dictionary<string, string?>, Dictionary<string, string?>>(new CancelRequest());
             var result = await prov.GetToken();
-            if (result.AccessToken == null && result.IdentityToken == null) {
+            if (result.ParRequestUri == null) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
-                LogInfo("The request failed without PAR authentication");
+                LogInfo("The PAR endpoint rejected the unauthenticated request.");
             } else {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-                LogInfo("The request succeeded without PAR authentication");
+                LogInfo("The PAR endpoint returned a request URI without client authentication.");
+            }
+        }
+        class CancelRequest : Processor<Dictionary<string, string?>, Dictionary<string, string?>> {
+            public override Task<Dictionary<string, string?>?> Process(Dictionary<string, string?> value, IProvider provider, TokenResult tokenResult) {
+                this.Succeeded = false; // cancel
+                return Task.FromResult<Dictionary<string, string?>?>(value);
             }
         }
     }

@@ -38,18 +38,9 @@ namespace OAuch.Compliance.Tests.ParEndpoint {
                 return;
             }
 
-            // remove authentication
-            var settings = Context.SiteSettings with {
-                DefaultClient = Context.SiteSettings.DefaultClient with {
-                    ClientSecret = null
-                },
-                ClientAuthenticationMechanism = ClientAuthenticationMechanisms.ClientSecretBasic
-            };
-            await Execute(settings);
-            if (ExtraInfo.Result == null) {
-                Result.Outcome = TestOutcomes.Skipped;
+            await Execute(Context.SiteSettings, authenticateClient: false);
+            if (Result.Outcome == TestOutcomes.Skipped)
                 return;
-            }
 
             switch (ExtraInfo.Result) {
                 case RedirectUriMatchedResults.UserNotified:
