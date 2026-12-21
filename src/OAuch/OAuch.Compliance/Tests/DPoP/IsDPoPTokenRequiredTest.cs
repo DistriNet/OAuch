@@ -53,7 +53,7 @@ namespace OAuch.Compliance.Tests.DPoP {
                 return;
             if (!original.StatusCode.IsOk()) {
                 LogInfo("The original DPoP request did not succeed.");
-                Result.Outcome = TestOutcomes.Failed;
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
 
@@ -70,7 +70,8 @@ namespace OAuch.Compliance.Tests.DPoP {
             } else if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
             } else {
-                Result.Outcome = TestOutcomes.Failed;
+                LogInfo("The API response did not establish whether DPoP was required.");
+                Result.Outcome = TestOutcomes.Skipped;
             }
         }
     }

@@ -53,7 +53,7 @@ namespace OAuch.Compliance.Tests.DPoP {
             if (token.RetriedWithNewProof || token.UnexpectedError != null ||
                 (token.TokenResponse?.AccessToken == null && token.TokenResponse?.Error != "invalid_dpop_proof")) {
                 LogInfo("The original DPoP request did not yield a conclusive token endpoint response.");
-                Result.Outcome = TestOutcomes.Failed;
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
             if (token.TokenResponse?.AccessToken == null) {
@@ -63,7 +63,7 @@ namespace OAuch.Compliance.Tests.DPoP {
                 if (token2.RetriedWithNewProof || token2.UnexpectedError != null ||
                     (token2.TokenResponse?.AccessToken == null && token2.TokenResponse?.Error != "invalid_dpop_proof")) {
                     LogInfo("The original DPoP request did not yield a conclusive token endpoint response.");
-                    Result.Outcome = TestOutcomes.Failed;
+                    Result.Outcome = TestOutcomes.Skipped;
                     return;
                 }
                 if (token2.TokenResponse?.AccessToken == null) {

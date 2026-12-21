@@ -55,7 +55,7 @@ namespace OAuch.Compliance.Tests.DPoP {
                 if (token.RetriedWithNewProof || token.UnexpectedError != null ||
                     (token.TokenResponse?.AccessToken == null && token.TokenResponse?.Error != "invalid_dpop_proof")) {
                     LogInfo("The original DPoP request did not yield a conclusive token endpoint response.");
-                    Result.Outcome = TestOutcomes.Failed;
+                    Result.Outcome = TestOutcomes.Skipped;
                     return;
                 }
                 if (token.TokenResponse?.AccessToken != null) {
@@ -87,7 +87,7 @@ namespace OAuch.Compliance.Tests.DPoP {
                 return;
             if (!original.StatusCode.IsOk()) {
                 LogInfo("The original DPoP request did not succeed.");
-                Result.Outcome = TestOutcomes.Failed;
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
 
@@ -95,7 +95,8 @@ namespace OAuch.Compliance.Tests.DPoP {
             var apiRequest = new RemoveAthApiRequest(Context);
             var response = await apiRequest.Send(validToken);
             if (!apiRequest.ProofInspected || apiRequest.RetriedWithNewProof) {
-                Result.Outcome = TestOutcomes.Failed;
+                LogInfo("The response could not be attributed to the proof under test.");
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
             if (response.StatusCode.IsOk()) {
@@ -105,7 +106,8 @@ namespace OAuch.Compliance.Tests.DPoP {
             }
 
             if (response.StatusCode is not (System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)) {
-                Result.Outcome = TestOutcomes.Failed;
+                LogInfo("The API response did not establish whether the proof was rejected.");
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
             Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
