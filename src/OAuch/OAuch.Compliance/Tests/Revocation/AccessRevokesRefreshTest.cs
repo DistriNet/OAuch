@@ -63,7 +63,7 @@ namespace OAuch.Compliance.Tests.Revocation {
 
             var refresher = provider.CreateRefreshProvider();
             var refreshed = await refresher.RefreshToken(result.RefreshToken);
-            if (refreshed.IsValid) {
+            if (refreshed.AccessToken != null) {
                 LogInfo("The refresh token has not been revoked");
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
             } else {

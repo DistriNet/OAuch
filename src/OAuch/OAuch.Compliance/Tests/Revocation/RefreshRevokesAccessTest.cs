@@ -29,7 +29,7 @@ namespace OAuch.Compliance.Tests.Revocation {
             }
 
             var flows = GetDependency<HasSupportedFlowsTestResult>(true);
-            if (flows == null) {
+            if (flows == null || string.IsNullOrWhiteSpace(Context.SiteSettings.TestUri)) {
                 Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
@@ -48,7 +48,7 @@ namespace OAuch.Compliance.Tests.Revocation {
                 return; // should not happen
             }
 
-            LogInfo("Revoking the access token...");
+            LogInfo("Revoking the refresh token...");
             var revoker = provider.CreateRevocationProvider();
             var succeeded = await revoker!.RevokeToken(result.RefreshToken, true);
             if (!succeeded) {

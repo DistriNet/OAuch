@@ -29,7 +29,7 @@ namespace OAuch.Compliance.Tests.Revocation {
             }
 
             var flows = GetDependency<HasSupportedFlowsTestResult>(true);
-            if (flows == null) {
+            if (flows == null || string.IsNullOrWhiteSpace(Context.SiteSettings.TestUri)) {
                 Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
