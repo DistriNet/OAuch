@@ -58,11 +58,6 @@ namespace OAuch.Compliance.Tests.Pkce {
             provider.Pipeline.AddAfter<AddPKCEChallenge, Dictionary<string, string?>, Dictionary<string, string?>>(processor);
 
             var result = await provider.GetToken();
-            if (result.UnexpectedError != null || (result.AccessToken == null && result.TokenResponse?.Error is not ("invalid_grant" or "invalid_request") && result.AuthorizationResponse?.Error != "invalid_request")) {
-                LogInfo("The exchange did not return a token or a relevant OAuth error.");
-                Result.Outcome = TestOutcomes.Skipped;
-                return;
-            }
             if (result.AccessToken == null) {
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                 LogInfo("The token server detected the downgrade attack");

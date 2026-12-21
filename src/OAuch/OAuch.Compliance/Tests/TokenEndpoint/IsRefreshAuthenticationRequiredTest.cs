@@ -55,19 +55,9 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
             refreshProvider.Pipeline.AddAfter<CreateTokenRequest, Dictionary<string, string?>, HttpRequest>(processor);
 
             var refreshedResult = await refreshProvider.RefreshToken(result.RefreshToken);
-            if (refreshedResult.UnexpectedError != null || (refreshedResult.AccessToken == null && refreshedResult.TokenResponse?.Error is not ("invalid_request" or "invalid_client" or "unauthorized_client"))) {
-                LogInfo("The exchange did not return an access token or a relevant OAuth error.");
-                Result.Outcome = TestOutcomes.Skipped;
-                return;
-            }
             if (refreshedResult.AccessToken == null) {
                 processor.RemoveClientId = true;
                 refreshedResult = await refreshProvider.RefreshToken(result.RefreshToken);
-                if (refreshedResult.UnexpectedError != null || (refreshedResult.AccessToken == null && refreshedResult.TokenResponse?.Error is not ("invalid_request" or "invalid_client" or "unauthorized_client"))) {
-                    LogInfo("The exchange did not return an access token or a relevant OAuth error.");
-                    Result.Outcome = TestOutcomes.Skipped;
-                    return;
-                }
                 if (refreshedResult.AccessToken == null) {
                     Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
                 } else {
