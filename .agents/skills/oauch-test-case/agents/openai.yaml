@@ -1,0 +1,4 @@
+interface:
+  display_name: "OAuch Test Case"
+  short_description: "Build and wire OAuth compliance tests in OAuch"
+  default_prompt: "Use $oauch-test-case to add an OAuch compliance test for the requested OAuth requirement."

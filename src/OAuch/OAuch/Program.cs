@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -13,11 +14,12 @@ using System.Threading.Tasks;
 
 namespace OAuch {
     public class Program {
+        internal static bool HttpOnly { get; } = string.Equals(
+            Environment.GetEnvironmentVariable("OAUCH_HTTP_ONLY"), "true", StringComparison.OrdinalIgnoreCase);
+
         public static void Main(string[] args) {
 #if DEBUG
             Debug.WriteLine("Running on " + RuntimeInformation.FrameworkDescription);
-            _certificate = LoadCertificate("oauch.io");
-            _certificate ??= LoadCertificate("localhost");
 #endif
             SetupExceptionHandling();
 
@@ -51,17 +53,22 @@ namespace OAuch {
                 return null;
             }
         }
-        private static X509Certificate2? _certificate;
 #endif
 
         public static IHostBuilder CreateHostBuilder(string[] args) =>
             Host.CreateDefaultBuilder(args)
                 .ConfigureWebHostDefaults(webBuilder => {
                     webBuilder.UseStartup<Startup>();
+                    if (HttpOnly) {
+                        // Replace the configured HTTPS endpoints and certificates instead of adding a second listener.
+                        webBuilder.ConfigureKestrel(options => options.Configure()
+                            .AnyIPEndpoint(8080, endpoint => endpoint.Protocols = HttpProtocols.Http1));
+                        return;
+                    }
 #if DEBUG
-                    // This certificate is a self-signed certificate loaded from the local certificate store. It is used for development purposes only. In production, a valid certificate should be used.
-                    if (_certificate != null)
-                        webBuilder.UseKestrel(options => options.ConfigureEndpointDefaults(listenOptions => listenOptions.UseHttps(_certificate)));
+                    var developmentCertificate = LoadCertificate("oauch.io") ?? LoadCertificate("localhost");
+                    if (developmentCertificate != null)
+                        webBuilder.UseKestrel(options => options.ConfigureEndpointDefaults(listenOptions => listenOptions.UseHttps(developmentCertificate)));
 #endif
                     // If no certificate was configured (Kestrel:Certificates:Default), fall back to a self-signed certificate.
                     // The dev certificate is not suitable here: it is not available in containers and it expires after a year.

@@ -55,10 +55,15 @@ namespace OAuch.Compliance.Tests.Features {
             // try the 3 PKCE types
             var types = new PKCESupportTypes[] { PKCESupportTypes.Hash, PKCESupportTypes.Plain, PKCESupportTypes.None };
             var supportedTypes = Context.State.Get<List<PKCESupportTypes>>(StateKeys.WorkingPkceTypes);
+            supportedTypes.Clear();
+            bool failed = false;
             foreach (var type in types) {
                 LogInfo($"Now testing the authorization code grant with PKCE type '{type}'");
                 this.CurrentType = type;
                 await base.Run();
+                if (Result.Outcome == TestOutcomes.Skipped)
+                    return;
+                failed |= Result.Outcome == TestOutcomes.Failed;
                 if (Result.Outcome == TestOutcomes.SpecificationFullyImplemented) {
                     LogInfo($"The authorization code grant with PKCE type '{type}' returns a valid token");
                     supportedTypes.Add(type);
@@ -66,7 +71,8 @@ namespace OAuch.Compliance.Tests.Features {
                     LogInfo($"The authorization code grant with PKCE type '{type}' does not work");
                 }
             }
-            Result.Outcome = supportedTypes.Count > 0 ? TestOutcomes.SpecificationFullyImplemented : TestOutcomes.SpecificationNotImplemented;
+            Result.Outcome = supportedTypes.Count > 0 ? TestOutcomes.SpecificationFullyImplemented
+                : failed ? TestOutcomes.Failed : TestOutcomes.SpecificationNotImplemented;
             await Context.Browser.SendFeatureDetected(OAuthHelper.CODE_FLOW_TYPE, Result.Outcome == TestOutcomes.SpecificationFullyImplemented);
         }
     }

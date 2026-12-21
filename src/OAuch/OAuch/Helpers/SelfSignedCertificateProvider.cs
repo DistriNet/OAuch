@@ -49,7 +49,9 @@ namespace OAuch.Helpers {
                 }
             }
 
-            var certificate = Create();
+            // Keep the original PFX for persistence. Windows may prevent re-exporting the imported key.
+            var pfx = CreatePkcs12();
+            var certificate = X509CertificateLoader.LoadPkcs12(pfx, null);
             logger.LogInformation("Generated a new self-signed HTTPS certificate (expires {Expiry:u}). Browsers will show a warning for it. " +
                 "To use your own certificate, set Kestrel__Certificates__Default__Path (and Kestrel__Certificates__Default__KeyPath for PEM files).", certificate.NotAfter);
 
@@ -58,7 +60,7 @@ namespace OAuch.Helpers {
                     var directory = Path.GetDirectoryName(Path.GetFullPath(storagePath));
                     if (!string.IsNullOrEmpty(directory))
                         Directory.CreateDirectory(directory);
-                    File.WriteAllBytes(storagePath, certificate.Export(X509ContentType.Pkcs12));
+                    File.WriteAllBytes(storagePath, pfx);
                     if (!OperatingSystem.IsWindows())
                         File.SetUnixFileMode(storagePath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
                 } catch (Exception ex) {
@@ -68,7 +70,7 @@ namespace OAuch.Helpers {
             return certificate;
         }
 
-        private static X509Certificate2 Create() {
+        private static byte[] CreatePkcs12() {
             var host = Environment.MachineName;
             using var key = RSA.Create(2048);
             var request = new CertificateRequest($"CN={host}", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
@@ -85,8 +87,7 @@ namespace OAuch.Helpers {
 
             var now = DateTimeOffset.UtcNow;
             using var certificate = request.CreateSelfSigned(now.AddDays(-1), now.Add(Validity));
-            // re-import so that the private key is usable by SslStream on every platform
-            return X509CertificateLoader.LoadPkcs12(certificate.Export(X509ContentType.Pkcs12), null);
+            return certificate.Export(X509ContentType.Pkcs12);
         }
     }
 }

@@ -24,7 +24,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
 
         public async override Task Run() {
             var flows = GetDependency<HasSupportedFlowsTestResult>(true);
-            if (flows == null || string.IsNullOrEmpty(this.Context.SiteSettings.CallbackUri)) {
+            if (flows == null) {
                 Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
@@ -39,6 +39,11 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
             provider.Pipeline.AddAfter<AddScope, Dictionary<string, string?>, Dictionary<string, string?>>(processor);
 
             var token = await provider.GetToken();
+            if (string.IsNullOrWhiteSpace(token.AccessToken)) {
+                LogInfo("The client credentials flow did not return an access token.");
+                Result.Outcome = TestOutcomes.Skipped;
+                return;
+            }
             if (token.RefreshToken != null) {
                 LogInfo("The client credentials flow issues refresh tokens");
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
@@ -62,7 +67,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
             public string? Scope { get; set; }
             public bool AddOfflineAccess { get; set; }
             public override Task<Dictionary<string, string?>?> Process(Dictionary<string, string?> value, IProvider tokenProvider, TokenResult tokenResult) {
-                this.Scope = value["scope"];
+                this.Scope = value.TryGetValue("scope", out var scopeValue) ? scopeValue : null;
                 if (AddOfflineAccess) {
                     var scope = this.Scope;
                     if (scope != null && scope.Length > 0)

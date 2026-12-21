@@ -10,7 +10,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
     public class ClientKeySecureTest : Test {
         public override string Title => "Is the asymmetric client authentication key secure";
         public override string Description => "This test checks if the asymmetric client authentication key secure. A key must be 2048 bits or larger for RSA or 160 bits or larger for ECDSA.";
-        public override TestResultFormatter ResultFormatter => TestResultFormatter.YesBadNoGood;
+        public override TestResultFormatter ResultFormatter => TestResultFormatter.YesGoodNoBad;
         public override Type ResultType => typeof(ClientKeySecureTestResult);
     }
     public class ClientKeySecureTestResult : TestResult {
@@ -50,7 +50,7 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
                             var ecdsa = x509.PublicKey.GetECDsaPublicKey();
                             if (ecdsa != null) {
                                 if (ecdsa.KeySize < 160) {
-                                    LogInfo($"The certificate with subject '{x509.Subject}' in the certificate chain uses an RSA key that is too weak ({ecdsa.KeySize} bits, 160 bits required).");
+                                    LogInfo($"The certificate with subject '{x509.Subject}' in the certificate chain uses an ECDSA key that is too weak ({ecdsa.KeySize} bits, 160 bits required).");
                                     Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                                 }
                             } else {

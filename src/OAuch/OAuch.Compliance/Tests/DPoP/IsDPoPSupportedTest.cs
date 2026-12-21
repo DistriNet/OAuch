@@ -12,8 +12,8 @@ using System.Threading.Tasks;
 
 namespace OAuch.Compliance.Tests.DPoP {
     public class IsDPoPSupportedTest : Test {
-        public override string Title => "Is DPoP supported at the authorization endpoint";
-        public override string Description => "This test checks whether Demonstrating Proof of Possession (DPoP) is supported on the authorization endpoint.";
+        public override string Title => "Is DPoP supported at the token endpoint";
+        public override string Description => "This test checks whether Demonstrating Proof of Possession (DPoP) is supported on the token endpoint.";
         public override TestResultFormatter ResultFormatter => TestResultFormatter.YesGoodNoBad;
         public override Type ResultType => typeof(IsDPoPSupportedTestResult);
     }

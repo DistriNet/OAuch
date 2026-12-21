@@ -42,7 +42,7 @@ namespace OAuch.Protocols.Tls {
             var cipherList = new List<CipherSuite>();
 
             // start sniffing protocols
-            await StartSniffing(hellos, host, port, recordLayer, protocolList, cipherList);
+            await StartSniffing(hellos, host, port, recordLayer, (hello, serverHello) => RegisterProtocolAndCipher(hello, serverHello, protocolList, cipherList));
 
             if (options.SniffAlgorithms && protocolList.Count > 0) {
                 hellos.Clear();
@@ -61,17 +61,70 @@ namespace OAuch.Protocols.Tls {
                     }
                 }
                 // start sniffing algorithms
-                await StartSniffing(hellos, host, port, recordLayer, protocolList, cipherList);
+                await StartSniffing(hellos, host, port, recordLayer, (hello, serverHello) => RegisterProtocolAndCipher(hello, serverHello, protocolList, cipherList));
             }
 
-            return new SniffResult(protocolList, cipherList);
+            var groupList = new List<NamedGroup>();
+            NamedGroup? preferredGroup = null;
+            if (options.SniffGroups && protocolList.Contains(SslProtocols.Tls13)) {
+                // Key exchange groups (including the post-quantum groups of RFC 10024) can only be negotiated in TLS 1.3.
+                // The client hellos contain an empty key_share extension, so a server that supports one of the offered
+                // groups must answer with a HelloRetryRequest that names the selected group (RFC 8446, section 4.1.4).
+                // This allows the sniffer to detect group support without implementing the key exchange algorithms.
+                var groups = options.Groups.Distinct().ToList();
+                var tls13Ciphers = options.CipherSuites.Where(c => c.IsTls13Cipher).ToList();
+                if (tls13Ciphers.Count == 0)
+                    tls13Ciphers = [.. CipherSuite.All.Where(c => c.IsTls13Cipher)];
+                hellos.Clear();
+                foreach (var group in groups) {
+                    hellos.Add(new ClientHelloMessage(host, [SslProtocols.Tls13], tls13Ciphers, [group]));
+                }
+                // offer all groups at once, to find out which group the server prefers
+                ClientHelloMessage? preferenceHello = null;
+                if (groups.Count > 1) {
+                    preferenceHello = new ClientHelloMessage(host, [SslProtocols.Tls13], tls13Ciphers, groups);
+                    hellos.Add(preferenceHello);
+                }
+                await StartSniffing(hellos, host, port, recordLayer, (hello, serverHello) => {
+                    if (serverHello.Protocol != SslProtocols.Tls13 || serverHello.SelectedGroupId == null)
+                        return;
+                    var selected = hello.Groups.FirstOrDefault(g => g.Id == serverHello.SelectedGroupId.Value);
+                    if (selected == null)
+                        return; // the server selected a group that we did not offer
+                    if (!groupList.Contains(selected))
+                        groupList.Add(selected);
+                    if (ReferenceEquals(hello, preferenceHello))
+                        preferredGroup = selected;
+                });
+                if (preferredGroup == null && groupList.Count == 1)
+                    preferredGroup = groupList[0];
+                // report the groups in the order of the options
+                groupList = [.. groups.Where(groupList.Contains)];
+            }
+
+            return new SniffResult(protocolList, cipherList, groupList, preferredGroup);
         }
-        private Task StartSniffing(List<ClientHelloMessage> hellos, string host, int port, RecordLayer recordLayer, List<SslProtocols> protocolList, List<CipherSuite> cipherList) {
+        private static void RegisterProtocolAndCipher(ClientHelloMessage hello, ServerHelloMessage serverHello, List<SslProtocols> protocols, List<CipherSuite> ciphers) {
+            if (hello.AllowedProtocols.Contains(serverHello.Protocol)) {
+                if (!protocols.Contains(serverHello.Protocol))
+                    protocols.Add(serverHello.Protocol);
+                if (!ciphers.Contains(serverHello.CipherSuite))
+                    ciphers.Add(serverHello.CipherSuite);
+            }
+        }
+        private Task StartSniffing(List<ClientHelloMessage> hellos, string host, int port, RecordLayer recordLayer, Action<ClientHelloMessage, ServerHelloMessage> onServerHello) {
             var cancellationSource = new CancellationTokenSource();
             var tasks = new Task[hellos.Count];
             for (int i = 0; i < tasks.Length; i++) {
                 var hello = hellos[i];
-                tasks[i] = Task.Run(() => Sniff(host, port, recordLayer, hello, protocolList, cipherList, cancellationSource.Token));
+                tasks[i] = Task.Run(async () => {
+                    var serverHello = await Sniff(host, port, recordLayer, hello, cancellationSource.Token);
+                    if (serverHello != null) {
+                        lock (_syncRoot) {
+                            onServerHello(hello, serverHello);
+                        }
+                    }
+                });
             }
             return Task.Run(() => {
                 if (!Task.WaitAll(tasks, 30000)) {
@@ -81,10 +134,10 @@ namespace OAuch.Protocols.Tls {
             });
         }
 
-        private async Task Sniff(string hostname, int port, RecordLayer rl, ClientHelloMessage hello, List<SslProtocols> protocols, List<CipherSuite> ciphers, CancellationToken cancellationToken) {
+        private static async Task<ServerHelloMessage?> Sniff(string hostname, int port, RecordLayer rl, ClientHelloMessage hello, CancellationToken cancellationToken) {
             try {
                 using var client = new TcpClient();
-                await client.ConnectAsync(hostname, port);
+                await client.ConnectAsync(hostname, port, cancellationToken);
                 var stream = client.GetStream();
 
                 hello.SessionId = [];
@@ -99,25 +152,19 @@ namespace OAuch.Protocols.Tls {
                 while (status == DecodeState.NeedMoreData) {
                     int read = await stream.ReadAsync(buffer, cancellationToken);
                     if (read == 0)
-                        return; // need more data, but the server doesn't send anything
+                        return null; // need more data, but the server doesn't send anything
 
                     ms.Position = ms.Length;
                     ms.Write(buffer, 0, read);
                     ms.Position = 0;
                     status = RecordLayer.Unwrap(ms, ref serverHello);
                     if (status == DecodeState.InvalidMessage)
-                        return;
+                        return null;
                 }
-                if (serverHello != null && hello.AllowedProtocols.Contains(serverHello.Protocol)) {
-                    lock (_syncRoot) {
-                        if (!protocols.Contains(serverHello.Protocol))
-                            protocols.Add(serverHello.Protocol);
-                        if (!ciphers.Contains(serverHello.CipherSuite))
-                            ciphers.Add(serverHello.CipherSuite);
-                    }
-                }
+                return serverHello;
             } catch {
                 // nothing to do
+                return null;
             }
         }
 
@@ -186,6 +233,7 @@ namespace OAuch.Protocols.Tls {
 
             bytes.Position++; //compression algorithm
 
+            int? selectedGroupId = null;
             if (protocol == SslProtocols.Tls12 && messageLength > 1 + 3 + 2 + 32 + 1 + sessionIdLength + 2 + 1) {
                 // there are extensions in the hello message
                 int extensionsLength = bytes.ReadInt(2);
@@ -197,27 +245,44 @@ namespace OAuch.Protocols.Tls {
 
                     if (ext is SupportedVersionsExtension sve) { // TLS 1.3 is supported
                         protocol = sve.Protocols[0];
-                        break;
+                    } else if (ext is KeyShareExtension kse) { // TLS 1.3 key exchange group
+                        selectedGroupId = kse.SelectedGroupId;
                     }
                 }
             }
-            result = new ServerHelloMessage(protocol, serverRandom, sessionId, cs);
+            result = new ServerHelloMessage(protocol, serverRandom, sessionId, cs, selectedGroupId);
             return DecodeState.Success;
         }
-        private ServerHelloMessage(SslProtocols prot, byte[] random, byte[] session, CipherSuite cipher) {
+        private ServerHelloMessage(SslProtocols prot, byte[] random, byte[] session, CipherSuite cipher, int? selectedGroupId) {
             this.Protocol = prot;
             this.ServerRandom = random;
             this.SessionId = session;
             this.CipherSuite = cipher;
+            this.SelectedGroupId = selectedGroupId;
         }
         public SslProtocols Protocol { get; }
         public byte[] ServerRandom { get; }
         public byte[] SessionId { get; }
         public CipherSuite CipherSuite { get; }
+        /// <summary>
+        /// The key exchange group from the server's key_share extension (TLS 1.3 only), or null if there was no such extension.
+        /// </summary>
+        public int? SelectedGroupId { get; }
+        /// <summary>
+        /// True if this is a TLS 1.3 HelloRetryRequest rather than a real ServerHello (RFC 8446, section 4.1.3).
+        /// </summary>
+        public bool IsHelloRetryRequest => ServerRandom.AsSpan().SequenceEqual(HelloRetryRequestRandom);
+
+        // SHA-256("HelloRetryRequest")
+        private static readonly byte[] HelloRetryRequestRandom = [
+            0xCF, 0x21, 0xAD, 0x74, 0xE5, 0x9A, 0x61, 0x11, 0xBE, 0x1D, 0x8C, 0x02, 0x1E, 0x65, 0xB8, 0x91,
+            0xC2, 0xA2, 0x11, 0x16, 0x7A, 0xBB, 0x8C, 0x5E, 0x07, 0x9E, 0x09, 0xE2, 0xC8, 0xA8, 0x33, 0x9C
+        ];
     }
     internal class ClientHelloMessage {
-        public ClientHelloMessage(string host, IEnumerable<SslProtocols> protocols, IEnumerable<CipherSuite> availableCiphers) {
+        public ClientHelloMessage(string host, IEnumerable<SslProtocols> protocols, IEnumerable<CipherSuite> availableCiphers, IEnumerable<NamedGroup>? groups = null) {
             var rnd = new Random();
+            this.Groups = [.. groups ?? NamedGroup.Classic];
             this.AllowedProtocols = protocols;
             this.MaxProtocol = protocols.Max();
             this.SupportedCipherSuites = availableCiphers;
@@ -229,7 +294,7 @@ namespace OAuch.Protocols.Tls {
             var extensions = new List<TlsExtension> {
                 new ServerNameExtension(host),
                 new SignatureAlgorithmsExtension(),
-                new SupportedGroupsExtension(),
+                new SupportedGroupsExtension(this.Groups),
                 new KeyShareExtension()
             };
 
@@ -240,6 +305,7 @@ namespace OAuch.Protocols.Tls {
         }
 
         public IEnumerable<CipherSuite> SupportedCipherSuites { get; }
+        public IReadOnlyList<NamedGroup> Groups { get; }
         public SslProtocols MaxProtocol { get; }
         public IEnumerable<SslProtocols> AllowedProtocols { get; }
         public byte[] ClientRandom { get; }
@@ -359,11 +425,9 @@ namespace OAuch.Protocols.Tls {
             }
             this.GroupIds = p;
         }
-        public SupportedGroupsExtension() {
-            this.GroupIds = [
-                0x0017, 0x0018, 0x0019, 0x001d, 0x001e, /* Elliptic Curve Groups (ECDHE) */
-                0x0100, 0x0101, 0x0102, 0x0103, 0x0104 /* Finite Field Groups (DHE) */
-            ];
+        public SupportedGroupsExtension() : this(NamedGroup.Classic) { }
+        public SupportedGroupsExtension(IEnumerable<NamedGroup> groups) {
+            this.GroupIds = [.. groups.Select(g => g.Id)];
         }
         public const int ExtensionId = 0x0a;
         public IReadOnlyList<int> GroupIds;
@@ -379,13 +443,19 @@ namespace OAuch.Protocols.Tls {
     }
     internal class KeyShareExtension : TlsExtension {
         public KeyShareExtension(MemoryStream contents, int length) {
-            contents.Position += length; // we do not process key share messages
+            // In a ServerHello, this extension contains a single KeyShareEntry (group + key_exchange);
+            // in a HelloRetryRequest, it only contains the selected group (RFC 8446, section 4.2.8).
+            // In both cases, the extension starts with the two-byte NamedGroup. We do not process the
+            // key_exchange itself; TlsExtension.Create skips over the rest of the extension.
+            if (length >= 2)
+                this.SelectedGroupId = contents.ReadInt(2);
             this.Length = length + 4;
         }
         public KeyShareExtension() {
             this.Length = 6;
         }
         public const int ExtensionId = 0x33;
+        public int? SelectedGroupId { get; }
         public override int Length { get; }
         public override void WriteBytes(MemoryStream ms) {
             ms.WriteInt(ExtensionId, 2);

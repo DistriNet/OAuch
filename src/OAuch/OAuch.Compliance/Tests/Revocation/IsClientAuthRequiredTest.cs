@@ -52,7 +52,8 @@ namespace OAuch.Compliance.Tests.Revocation {
 
             var revoker = provider.CreateRevocationProvider()!;
             var rr = revoker.Pipeline.FindProcessor<CreateRevocationRequest>()!;
-            rr.AddClientAuthenticationMethod = (provider, request, pars) => { }; // do not send client authentication
+            // Replace the default authentication step and detach the certificate collection for this request only.
+            rr.AddClientAuthenticationMethod = (_, request, _) => request.ClientCertificates = [];
 
             bool succeeded;
             if (rt && result.RefreshToken != null)
@@ -67,9 +68,12 @@ namespace OAuch.Compliance.Tests.Revocation {
             if (succeeded) {
                 LogInfo("The server accepted the unauthenticated revocation request");
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-            } else {
-                LogInfo("The server rejected the unauthenticated revocation request");
+            } else if (revoker.Pipeline.FindProcessor<GetServerResponseFromHttpResponse>()?.StatusCode is { } status && (int)status is >= 400 and < 600) {
+                LogInfo($"The unauthenticated revocation request returned HTTP {(int)status}.");
                 Result.Outcome = TestOutcomes.SpecificationFullyImplemented;
+            } else {
+                LogInfo("No conclusive HTTP response was received for the revocation request.");
+                Result.Outcome = TestOutcomes.Failed;
             }
         }
     }

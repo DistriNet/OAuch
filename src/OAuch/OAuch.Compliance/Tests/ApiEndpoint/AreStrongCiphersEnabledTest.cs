@@ -16,6 +16,6 @@ namespace OAuch.Compliance.Tests.ApiEndpoint {
     }
     public class AreStrongCiphersEnabledTestImplementation : AreStrongCiphersEnabledTestImplementationBase {
         public AreStrongCiphersEnabledTestImplementation(TestRunContext context, AreStrongCiphersEnabledTestResult result, HasSupportedFlowsTestResult supportedFlows, IsModernTlsSupportedTestResult modernTls, IsDeprecatedTlsSupportedTestResult deprecatedTls)
-            : base(context, result, context.SiteSettings.AuthorizationUri, true, supportedFlows, modernTls, deprecatedTls) { }
+            : base(context, result, context.SiteSettings.TestUri, true, supportedFlows, modernTls, deprecatedTls) { }
     }
 }

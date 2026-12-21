@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 namespace OAuch.Compliance.Tests.TokenEndpoint {
     public class SameParameterTwiceDisallowedTest : Test {
         public override string Title => "Does the token endpoint allow multiple instances of the same parameter";
-        public override string Description => "This test checks whether the token endpoint accepts authorization requests with parameters that are included more than once.";
+        public override string Description => "This test checks whether the token endpoint accepts token requests with parameters that are included more than once.";
         public override TestResultFormatter ResultFormatter => TestResultFormatter.YesBadNoGood;
         public override Type ResultType => typeof(SameParameterTwiceDisallowedTestResult);
     }

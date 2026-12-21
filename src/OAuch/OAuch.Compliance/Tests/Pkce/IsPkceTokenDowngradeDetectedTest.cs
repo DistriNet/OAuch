@@ -63,7 +63,7 @@ namespace OAuch.Compliance.Tests.Pkce {
                 LogInfo("The token server detected the downgrade attack");
             } else {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-                LogInfo("The token server did not notice that the token exchange used PKCE, whereas the authorization request did not.");
+                LogInfo("The token server accepted a token request without a verifier after PKCE was used in the authorization request.");
             }
         }
         public class DummyPKCEVerifier : Processor<Dictionary<string, string?>, Dictionary<string, string?>> {
