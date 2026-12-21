@@ -46,6 +46,10 @@ namespace OAuch {
                 .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options => {
                     options.LoginPath = "/Home";
                     options.ClaimsIssuer = "OAUCH";
+                    if (Program.HttpOnly) {
+                        // HTTP cannot replace a Secure cookie left by an HTTPS visit to the same host.
+                        options.Cookie.Name = ".OAuch.Http.Auth";
+                    }
                 });
 
             // add logging services
