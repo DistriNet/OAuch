@@ -39,7 +39,7 @@ namespace OAuch.Compliance.Tests.DPoP {
                 return;
             }
 
-            var prov = flows.CreateProviderWithStage<AddDPoPHeader, HttpRequest, HttpRequest>(Context);
+            var prov = flows.CreateProviderWithStage<AddDPoPHeader, HttpRequest, HttpRequest>(Context, (factory, _) => factory.HasDPoPTokens);
             if (prov == null) {
                 Result.Outcome = TestOutcomes.Skipped;
                 return;
@@ -59,11 +59,11 @@ namespace OAuch.Compliance.Tests.DPoP {
                     LogInfo("The server requires the 'typ' header to be set to 'dpop+JWT' in DPoP proofs.");
                 } else {
                     Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-                    LogInfo("The server accepts DPoP proofs without 'typ' header.");
+                    LogInfo("The server accepted a DPoP proof without 'typ' header.");
                 }
             } else {
                 Result.Outcome = TestOutcomes.SpecificationNotImplemented;
-                LogInfo("The server did accepted a DPoP proof with 'typ' set to 'JWT'.");
+                LogInfo("The server accepted a DPoP proof with 'typ' set to 'JWT'.");
             }
         }
 

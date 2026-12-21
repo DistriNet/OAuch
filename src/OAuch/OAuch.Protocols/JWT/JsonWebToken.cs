@@ -64,6 +64,7 @@ namespace OAuch.Protocols.JWT {
                 logger.Log(jwt);
                 return jwt;
             } catch { }
+            logger.Log("Could not parse JWT", LoggedStringTypes.Warning);
             return null;
         }
     }

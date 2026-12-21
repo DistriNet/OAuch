@@ -42,7 +42,7 @@ namespace OAuch.Compliance.Tests.DPoP {
             }
 
             // Find a provider that uses the DPoP pipeline stage
-            var prov = flows.CreateProviderWithStage<AddDPoPHeader, HttpRequest, HttpRequest>(Context);
+            var prov = flows.CreateProviderWithStage<AddDPoPHeader, HttpRequest, HttpRequest>(Context, (factory, _) => factory.HasDPoPTokens);
             if (prov == null) {
                 Result.Outcome = TestOutcomes.Skipped; // no provider that produces DPoP proofs
                 return;

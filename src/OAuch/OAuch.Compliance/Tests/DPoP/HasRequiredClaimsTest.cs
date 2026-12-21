@@ -40,7 +40,7 @@ namespace OAuch.Compliance.Tests.DPoP {
                 return;
             }
 
-            var prov = flows.CreateProviderWithStage<AddDPoPHeader, HttpRequest, HttpRequest>(Context);
+            var prov = flows.CreateProviderWithStage<AddDPoPHeader, HttpRequest, HttpRequest>(Context, (factory, _) => factory.HasDPoPTokens);
             if (prov == null) {
                 Result.Outcome = TestOutcomes.Skipped;
                 return;
@@ -52,7 +52,7 @@ namespace OAuch.Compliance.Tests.DPoP {
             foreach (var claim in requiredClaims) {
                 processor.ClaimToRemove = claim;
                 var token = await prov.GetToken();
-                if (token.AccessToken != null || token.IdentityToken != null) {
+                if (token.AccessToken != null) {
                     Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                     LogInfo($"The server accepted a DPoP proof without the required '{claim}' claim.");
                     return;
