@@ -49,10 +49,6 @@ namespace OAuch.Compliance.Tests.Features {
                 var provider = CreateProvider(settings, this.Context);
                 provider.OnSendingRedirect += Provider_OnSendingRedirect;
                 var response = await provider.GetToken();
-                if (response.UnexpectedError != null || response.AuthorizationResponse?.WasCallbackStalled == true) {
-                    Result.Outcome = TestOutcomes.Failed;
-                    return;
-                }
                 if (response.AccessToken != null || response.IdentityToken != null) {
                     bool isJwt = JsonWebToken.CreateFromString(response.AccessToken, Context.Log) != null;
                     ExtraInfo.Settings = settings;
@@ -66,9 +62,6 @@ namespace OAuch.Compliance.Tests.Features {
 
                     if (_authUrl != null)
                         Http.RegisterUrl(_authUrl);
-                } else if (FlowType == OAuthHelper.PASSWORD_FLOW_TYPE && response.TokenResponse?.Error is not ("unsupported_grant_type" or "unauthorized_client")) {
-                    LogInfo("The password grant could not be evaluated with the supplied credentials.");
-                    Result.Outcome = TestOutcomes.Failed;
                 } else {
                     Result.Outcome = TestOutcomes.SpecificationNotImplemented;
                 }

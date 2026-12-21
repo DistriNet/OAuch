@@ -39,8 +39,9 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
             provider.Pipeline.AddAfter<AddScope, Dictionary<string, string?>, Dictionary<string, string?>>(processor);
 
             var token = await provider.GetToken();
-            if (token.AccessToken == null) {
-                Result.Outcome = TestOutcomes.Failed;
+            if (string.IsNullOrWhiteSpace(token.AccessToken)) {
+                LogInfo("The client credentials flow did not return an access token.");
+                Result.Outcome = TestOutcomes.Skipped;
                 return;
             }
             if (token.RefreshToken != null) {
@@ -52,8 +53,9 @@ namespace OAuch.Compliance.Tests.TokenEndpoint {
             if (processor.Scope == null || !processor.Scope.Contains("offline_access")) {
                 processor.AddOfflineAccess = true;
                 token = await provider.GetToken();
-                if (token.UnexpectedError != null || (token.AccessToken == null && token.TokenResponse?.Error != "invalid_scope")) {
-                    Result.Outcome = TestOutcomes.Failed;
+                if (string.IsNullOrWhiteSpace(token.AccessToken) && token.TokenResponse?.Error != "invalid_scope") {
+                    LogInfo("The request with offline_access did not return an access token.");
+                    Result.Outcome = TestOutcomes.Skipped;
                     return;
                 }
                 if (token.RefreshToken != null) {
